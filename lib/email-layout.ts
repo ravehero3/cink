@@ -83,8 +83,8 @@ export interface CatalogItem {
 }
 
 export const DEFAULT_PRODUCT_PHOTOS = [
-  'https://ilnuafwmrjyn1hfl.public.blob.vercel-storage.com/1765565438929-reborn.jpg',
-  'https://ilnuafwmrjyn1hfl.public.blob.vercel-storage.com/1776168620867-ahoj2.jpg',
+  'https://ufosport.cz/uploads/images/1765565438929-reborn.jpg',
+  'https://ufosport.cz/uploads/images/1776168620867-ahoj2.jpg',
   'https://res.cloudinary.com/dju6l748w/image/upload/v1767878842/kkk_vs7qti.jpg',
   'https://res.cloudinary.com/dju6l748w/image/upload/v1767878837/KERAMIKA_TRAY_bnxd83.jpg',
 ];

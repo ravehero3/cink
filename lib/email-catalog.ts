@@ -226,7 +226,7 @@ export const SAMPLE_ITEMS: CatalogItem[] = [
     size: 'L',
     quantity: 1,
     price: 850,
-    image: 'https://ilnuafwmrjyn1hfl.public.blob.vercel-storage.com/1765565438929-reborn.jpg',
+    image: 'https://ufosport.cz/uploads/images/1765565438929-reborn.jpg',
     slug: 'triko-reborn',
   },
   {
@@ -234,7 +234,7 @@ export const SAMPLE_ITEMS: CatalogItem[] = [
     size: 'UNI',
     quantity: 2,
     price: 800,
-    image: 'https://ilnuafwmrjyn1hfl.public.blob.vercel-storage.com/1776168620867-ahoj2.jpg',
+    image: 'https://ufosport.cz/uploads/images/1776168620867-ahoj2.jpg',
     slug: 'triko-pink-alien-very-rare',
   },
 ];
@@ -246,8 +246,8 @@ export const SAMPLE_VARS: EmailVars = {
   orderNumber: 'UFO26001',
   items: SAMPLE_ITEMS,
   productImages: [
-    'https://ilnuafwmrjyn1hfl.public.blob.vercel-storage.com/1765565438929-reborn.jpg',
-    'https://ilnuafwmrjyn1hfl.public.blob.vercel-storage.com/1776168620867-ahoj2.jpg',
+    'https://ufosport.cz/uploads/images/1765565438929-reborn.jpg',
+    'https://ufosport.cz/uploads/images/1776168620867-ahoj2.jpg',
     'https://res.cloudinary.com/dju6l748w/image/upload/v1767878842/kkk_vs7qti.jpg',
     'https://res.cloudinary.com/dju6l748w/image/upload/v1767878837/KERAMIKA_TRAY_bnxd83.jpg',
   ],
@@ -287,8 +287,8 @@ function getProductPhotos(items: CatalogItem[], vars: EmailVars): { primary: str
   ].filter((img, idx, arr) => arr.indexOf(img) === idx) as string[];
 
   const defaultGrid = [
-    'https://ilnuafwmrjyn1hfl.public.blob.vercel-storage.com/1765565438929-reborn.jpg',
-    'https://ilnuafwmrjyn1hfl.public.blob.vercel-storage.com/1776168620867-ahoj2.jpg',
+    'https://ufosport.cz/uploads/images/1765565438929-reborn.jpg',
+    'https://ufosport.cz/uploads/images/1776168620867-ahoj2.jpg',
     'https://res.cloudinary.com/dju6l748w/image/upload/v1767878842/kkk_vs7qti.jpg',
     'https://res.cloudinary.com/dju6l748w/image/upload/v1767878837/KERAMIKA_TRAY_bnxd83.jpg',
   ];

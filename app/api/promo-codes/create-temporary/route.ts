@@ -47,6 +47,10 @@ async function allocateUniqueCode(preferredCode?: string): Promise<string> {
 }
 
 export async function GET(request: NextRequest) {
+  // Global switch to disable all discounts
+  if (process.env.DISCOUNTS_ENABLED !== 'true') {
+    return NextResponse.json({ valid: false, reason: 'Discounts are disabled' }, { status: 200 });
+  }
   try {
     const code = request.nextUrl.searchParams.get('code')?.trim().toUpperCase();
     if (!code) {

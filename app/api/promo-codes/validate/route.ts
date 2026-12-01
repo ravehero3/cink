@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { validatePromoCode } from '@/lib/promo';
 
 export async function POST(request: NextRequest) {
+  // Global switch to disable all discounts
+  if (process.env.DISCOUNTS_ENABLED !== 'true') {
+    return NextResponse.json({ valid: false, reason: 'Discounts are disabled' }, { status: 200 });
+  }
   try {
     const body = await request.json();
     const { code, orderAmount, email, preview } = body;

@@ -76,41 +76,13 @@ export async function POST(request: NextRequest) {
         storageType = 'LOCAL'
       }
     } else {
-      // Local mirror
-      try {
-        const uploadsDir = join(process.cwd(), 'public', 'uploads', isImage ? 'images' : 'videos')
-        await mkdir(uploadsDir, { recursive: true })
-        const filepath = join(uploadsDir, filename)
-        await writeFile(filepath, buffer)
-      } catch (fsErr) {
-        console.warn('Local filesystem mirror warning:', fsErr)
-      }
-
-      // If image and Vercel Blob token is configured, also upload to Blob CDN
-      const blobToken = process.env.BLOB_READ_WRITE_TOKEN
-      if (isImage && blobToken) {
-        try {
-          const blobRes = await fetch(`https://blob.vercel-storage.com/${encodeURIComponent(filename)}`, {
-            method: 'PUT',
-            headers: {
-              'authorization': `Bearer ${blobToken}`,
-              'x-api-version': '7',
-              'content-type': file.type || 'application/octet-stream',
-            },
-            body: buffer,
-          })
-          if (blobRes.ok) {
-            const blobData = await blobRes.json()
-            if (blobData?.url) {
-              url = blobData.url
-            }
-          } else {
-            console.error('Vercel Blob REST error status:', blobRes.status, await blobRes.text())
-          }
-        } catch (blobErr) {
-          console.error('Vercel Blob upload failed, fallback to local URL:', blobErr)
-        }
-      }
+      // Save to persistent uploads directory (/app/public/uploads/* -> host bind mount)
+      const uploadsDir = join(process.cwd(), 'public', 'uploads', isImage ? 'images' : 'videos')
+      await mkdir(uploadsDir, { recursive: true })
+      const filepath = join(uploadsDir, filename)
+      await writeFile(filepath, buffer)
+      url = `/uploads/${isImage ? 'images' : 'videos'}/${filename}`
+      storageType = 'LOCAL'
     }
 
     const media = await prisma.media.create({

@@ -38,6 +38,14 @@ const nextConfig = {
         protocol: 'https',
         hostname: '*.replit.app',
       },
+      {
+        protocol: 'https',
+        hostname: 'ufosport.cz',
+      },
+      {
+        protocol: 'https',
+        hostname: 'www.ufosport.cz',
+      },
     ],
   },
   swcMinify: false,
