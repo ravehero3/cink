@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
 import { uploadToOracleVPS } from '@/lib/oracle-vps'
+import { optimizeUploadedImage } from '@/lib/image-optimize'
 
 export const dynamic = 'force-dynamic'
 
@@ -54,7 +55,8 @@ export async function POST(request: NextRequest) {
     const filename = generateFilename(file.name)
     const mediaType = isVideo ? 'VIDEO' : 'IMAGE'
     const ext = filename.split('.').pop() || null
-    const buffer = Buffer.from(await file.arrayBuffer())
+    const rawBuffer = Buffer.from(await file.arrayBuffer())
+    const buffer = isImage ? await optimizeUploadedImage(rawBuffer, file.type) : rawBuffer
 
     let url: string = `/uploads/${isImage ? 'images' : 'videos'}/${filename}`
     let vpsPath: string | null = null
@@ -93,7 +95,7 @@ export async function POST(request: NextRequest) {
         publicId: filename,
         resourceType: mediaType,
         format: ext,
-        size: file.size,
+        size: buffer.length,
         width: null,
         height: null,
         duration: null,

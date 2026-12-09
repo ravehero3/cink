@@ -34,6 +34,7 @@ export async function GET(
         productImage: true,
         isPreorder: true,
         preorderDeadline: true,
+        isMadeToOrder: true,
       },
     });
 

@@ -112,10 +112,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Validate each item has required fields
+    // Validate each item has required shape and integer quantity 1..99
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
-      if (!item.productId || !item.name || typeof item.price !== 'number' || typeof item.quantity !== 'number') {
+      const qty = Number(item?.quantity);
+      if (
+        !item?.productId ||
+        typeof item.productId !== 'string' ||
+        !Number.isInteger(qty) ||
+        qty < 1 ||
+        qty > 99
+      ) {
         logError(errorId, `Validation failed: invalid item at index ${i}`, { item });
         return NextResponse.json(
           { error: 'Neplatná data produktu v košíku', errorId },
@@ -172,24 +179,88 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Step 4: Validate and sanitize totalPrice
+    // Step 4: Fetch authoritative product prices & details from DB (NEVER trust client item.price)
+    const productIds = Array.from(new Set(items.map((item: any) => String(item.productId))));
+    const dbProducts = await withRetry(() =>
+      prisma.product.findMany({
+        where: {
+          id: { in: productIds },
+          isVisible: true,
+        },
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          price: true,
+          images: true,
+          productImage: true,
+          color: true,
+          category: true,
+          sizes: true,
+          isMadeToOrder: true,
+        },
+      })
+    );
+
+    const productMap = new Map(dbProducts.map((p) => [p.id, p]));
+    const verifiedItems: any[] = [];
+
+    for (let i = 0; i < items.length; i++) {
+      const clientItem = items[i];
+      const dbProduct = productMap.get(String(clientItem.productId));
+      if (!dbProduct) {
+        logError(errorId, 'Product not found or hidden during order creation', {
+          productId: clientItem.productId,
+        });
+        return NextResponse.json(
+          { error: 'Některý z produktů v košíku již není dostupný.', errorId },
+          { status: 400 }
+        );
+      }
+
+      const unitPrice = Number(dbProduct.price);
+      if (!Number.isFinite(unitPrice) || unitPrice <= 0) {
+        logError(errorId, 'Invalid product DB price', { productId: dbProduct.id, unitPrice });
+        return NextResponse.json(
+          { error: 'Neplatná cena produktu.', errorId },
+          { status: 400 }
+        );
+      }
+
+      const quantity = Number(clientItem.quantity);
+      const requestedSize = typeof clientItem.size === 'string' && clientItem.size.trim()
+        ? clientItem.size.trim()
+        : 'ONE_SIZE';
+
+      verifiedItems.push({
+        productId: dbProduct.id,
+        name: dbProduct.name,
+        slug: dbProduct.slug,
+        size: requestedSize,
+        quantity,
+        price: unitPrice,
+        image: dbProduct.productImage || dbProduct.images?.[0] || clientItem.image || '',
+        color: dbProduct.color,
+        category: dbProduct.category,
+        isMadeToOrder: dbProduct.isMadeToOrder,
+      });
+    }
+
     const numericTotalPrice = Number(totalPrice);
     if (isNaN(numericTotalPrice) || numericTotalPrice <= 0) {
-      logError(errorId, 'Validation failed: invalid totalPrice', { 
-        totalPrice, 
-        numericTotalPrice, 
-        type: typeof totalPrice 
+      logError(errorId, 'Validation failed: invalid totalPrice', {
+        totalPrice,
+        numericTotalPrice,
+        type: typeof totalPrice,
       });
       return NextResponse.json(
         { error: 'Neplatná celková cena. Zkuste obnovit stránku a opakovat objednávku.', errorId },
         { status: 400 }
       );
     }
-    
-    logInfo('Validation passed', { numericTotalPrice });
 
-    // Step 5: Process promo code (optional) and verify total price consistency
-    const subtotal = items.reduce((sum: number, item: any) => sum + (Number(item.price) * Number(item.quantity)), 0);
+    // Step 5: Compute authoritative subtotal, shipping, and promo discount strictly from DB prices
+    const subtotal = verifiedItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
     const expectedShipping = calculateShippingCost(subtotal, shippingMethod);
     let discountAmount = 0;
     let appliedPromoCodeValue: string | null = null;
@@ -204,7 +275,6 @@ export async function POST(request: NextRequest) {
         logInfo('Promo code validated', { code: appliedPromoCodeValue, discountAmount });
       } else {
         logInfo('Promo code rejected', { code: cleanPromo, error: result.error });
-        // Reject if client actually deducted discount or explicitly relied on an invalid/expired promo
         if (numericTotalPrice < subtotal + expectedShipping - 1) {
           return NextResponse.json(
             { error: `Slevový kód nelze použít: ${result.error}`, errorId },
@@ -215,9 +285,28 @@ export async function POST(request: NextRequest) {
     }
 
     const expectedTotalPrice = Math.max(0, subtotal + expectedShipping - discountAmount);
-    const validatedTotalPrice = Math.abs(numericTotalPrice - expectedTotalPrice) > 1
-      ? expectedTotalPrice
-      : numericTotalPrice;
+    if (Math.abs(numericTotalPrice - expectedTotalPrice) > 1) {
+      logError(errorId, 'Price mismatch between client and server DB prices', {
+        numericTotalPrice,
+        expectedTotalPrice,
+        subtotal,
+        expectedShipping,
+        discountAmount,
+      });
+      return NextResponse.json(
+        { error: 'Cena objednávky neodpovídá aktuálním cenám produktů. Obnovte prosím košík.', errorId },
+        { status: 400 }
+      );
+    }
+
+    const validatedTotalPrice = expectedTotalPrice;
+    if (validatedTotalPrice <= 0) {
+      return NextResponse.json(
+        { error: 'Neplatná výsledná částka objednávky.', errorId },
+        { status: 400 }
+      );
+    }
+    logInfo('Server price validation passed', { subtotal, expectedShipping, discountAmount, validatedTotalPrice });
 
     // Step 6: Generate order number
     logInfo('Generating order number...');
@@ -243,7 +332,7 @@ export async function POST(request: NextRequest) {
           customerEmail,
           customerName,
           customerPhone,
-          items,
+          items: verifiedItems,
           totalPrice: validatedTotalPrice,
           shippingMethod,
           zasilkovnaId: zasilkovnaId || null,
@@ -329,7 +418,7 @@ export async function POST(request: NextRequest) {
       try {
         const packetaClient = createPacketaClient();
         
-        const totalWeight = items.reduce((sum: number, item: any) => {
+        const totalWeight = verifiedItems.reduce((sum: number, item: any) => {
           return sum + (item.quantity * 0.5);
         }, 0);
 
@@ -395,13 +484,14 @@ export async function POST(request: NextRequest) {
       customerName,
       customerEmail,
       customerPhone,
-      items: items.map((item: any) => ({
+      items: verifiedItems.map((item: any) => ({
         name: item.name,
         size: item.size,
         quantity: item.quantity,
         price: item.price,
         image: item.image,
         slug: item.slug,
+        isMadeToOrder: item.isMadeToOrder,
       })),
       totalPrice: validatedTotalPrice,
       shippingMethod,

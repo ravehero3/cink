@@ -4,6 +4,7 @@ import { writeFile, mkdir } from 'fs/promises';
 import { join } from 'path';
 import crypto from 'crypto';
 import { authOptions } from '@/lib/auth';
+import { optimizeUploadedImage } from '@/lib/image-optimize';
 
 const MAX_SIZE = 50 * 1024 * 1024; // 50MB
 const ALLOWED_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif', 'image/jpg'];
@@ -57,7 +58,8 @@ export async function POST(request: NextRequest) {
     console.log(`[Magazine Upload] Generovaný filename: ${filename}`);
 
     try {
-      const buffer = Buffer.from(await file.arrayBuffer());
+      const rawBuffer = Buffer.from(await file.arrayBuffer());
+      const buffer = await optimizeUploadedImage(rawBuffer, file.type);
       console.log(`[Magazine Upload] Buffer vytvořen: ${buffer.length} bytes`);
 
       // Ensure uploads directory exists

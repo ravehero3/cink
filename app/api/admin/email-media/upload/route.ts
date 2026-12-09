@@ -1,12 +1,16 @@
 import { getServerSession } from 'next-auth/next';
 import { NextRequest, NextResponse } from 'next/server';
+import { writeFile, mkdir } from 'fs/promises';
+import { join } from 'path';
+import { authOptions } from '@/lib/auth';
+import { optimizeUploadedImage } from '@/lib/image-optimize';
 
-const ALLOWED_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif'];
-const MAX_SIZE = 10 * 1024 * 1024; // 10MB
+const ALLOWED_TYPES = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/gif', 'image/avif'];
+const MAX_SIZE = 20 * 1024 * 1024; // 20MB
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await getServerSession();
+    const session = await getServerSession(authOptions);
     if (!session || session.user?.role !== 'ADMIN') {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -18,7 +22,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Žádný soubor nebyl nahrán' }, { status: 400 });
     }
 
-    // Validate MIME type
     if (!ALLOWED_TYPES.includes(file.type)) {
       return NextResponse.json(
         { error: 'Neplatný typ obrázku. Přijímáme PNG, JPG, WebP, GIF, AVIF.' },
@@ -26,48 +29,30 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Validate file size
     if (file.size > MAX_SIZE) {
       return NextResponse.json(
-        { error: 'Soubor je příliš velký. Maximum je 10 MB.' },
+        { error: 'Soubor je příliš velký. Maximum je 20 MB.' },
         { status: 400 }
       );
     }
 
-    // Upload to Cloudinary for persistence
-    const cloudFormData = new FormData();
-    cloudFormData.append('file', file);
-    cloudFormData.append('upload_preset', process.env.CLOUDINARY_UPLOAD_PRESET || 'ufosport_emails');
-    cloudFormData.append('folder', 'ufosport/emails');
+    const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg';
+    const base = file.name.replace(/\.[^/.]+$/, '').replace(/[^a-zA-Z0-9-_]/g, '_').slice(0, 50);
+    const filename = `email-${base}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
 
-    const cloudinaryResponse = await fetch(
-      `https://api.cloudinary.com/v1_1/${process.env.CLOUDINARY_CLOUD_NAME}/image/upload`,
-      {
-        method: 'POST',
-        body: cloudFormData,
-      }
-    );
+    const rawBuffer = Buffer.from(await file.arrayBuffer());
+    const buffer = await optimizeUploadedImage(rawBuffer, file.type);
 
-    if (!cloudinaryResponse.ok) {
-      const errorData = await cloudinaryResponse.json().catch(() => ({}));
-      console.error('Cloudinary error:', errorData);
-      return NextResponse.json(
-        { error: errorData.error?.message || 'Nahrávání do Cloudinary selhalo' },
-        { status: 500 }
-      );
-    }
+    const uploadsDir = join(process.cwd(), 'public', 'uploads', 'images');
+    await mkdir(uploadsDir, { recursive: true });
+    await writeFile(join(uploadsDir, filename), buffer);
 
-    const data = await cloudinaryResponse.json();
-    
-    return NextResponse.json(
-      { 
-        url: data.secure_url,
-        cloudinaryId: data.public_id,
-      },
-      { status: 200 }
-    );
+    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://ufosport.cz';
+    const url = `${siteUrl}/uploads/images/${filename}`;
+
+    return NextResponse.json({ url }, { status: 200 });
   } catch (error) {
-    console.error('Error uploading image:', error);
+    console.error('Error uploading email image:', error);
     return NextResponse.json({ error: 'Nahrávání selhalo' }, { status: 500 });
   }
 }

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import styles from './CartLineItem.module.css';
+import { isMadeToOrderProduct } from '@/lib/made-to-order';
 
 interface CartLineItemProps {
   productId: string;
@@ -13,6 +14,7 @@ interface CartLineItemProps {
   size: string;
   quantity: number;
   category?: string;
+  isMadeToOrder?: boolean;
   onUpdateQuantity: (productId: string, size: string, newQuantity: number) => void;
   onRemove: (productId: string, name: string, size: string) => void;
   onSaveForLater: (productId: string, size: string) => void;
@@ -32,6 +34,7 @@ export default function CartLineItem({
   size,
   quantity,
   category,
+  isMadeToOrder,
   onUpdateQuantity,
   onRemove,
   onSaveForLater,
@@ -61,6 +64,7 @@ export default function CartLineItem({
     isCDCategory ||
     /one[_\s-]*size/i.test(size || '') ||
     /univerzální/i.test(size || '');
+  const mtoActive = isMadeToOrderProduct({ isMadeToOrder, slug });
 
   // Modal layout: 143px grid
   if (layout === 'modal') {
@@ -100,6 +104,11 @@ export default function CartLineItem({
               {color && <div className={styles.attr}>Barva: {color}</div>}
               <div className={styles.attr}>Velikost: {isSingleSize ? 'Univerzální' : size}</div>
             </>
+          )}
+          {mtoActive && (
+            <div className={styles.attr} style={{ fontWeight: 700, textTransform: 'uppercase', fontSize: '11px', marginTop: '2px' }}>
+              Výroba na objednávku
+            </div>
           )}
 
           {/* Quantity Control */}
@@ -268,6 +277,22 @@ export default function CartLineItem({
               Velikost: {isSingleSize ? 'Univerzální' : size}
             </div>
           </>
+        )}
+        {mtoActive && (
+          <div
+            style={{
+              fontSize: '12px',
+              lineHeight: '18px',
+              margin: '4px 0',
+              fontWeight: 700,
+              textTransform: 'uppercase',
+              letterSpacing: '0.03em',
+              fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
+              color: '#000',
+            }}
+          >
+            Výroba na objednávku
+          </div>
         )}
 
         {/* Quantity Control */}

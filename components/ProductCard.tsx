@@ -2,9 +2,12 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { getCzechColorPlural } from '@/lib/czech-pluralization';
 import { PreorderCardBadge } from './PreorderBadge';
+import { MadeToOrderCardBadge } from './MadeToOrderBox';
+import { isMadeToOrderProduct } from '@/lib/made-to-order';
 
 interface ProductCardProps {
   id: string;
@@ -19,6 +22,7 @@ interface ProductCardProps {
   onToggleSave?: (id: string) => void;
   isPreorder?: boolean;
   preorderDeadline?: string | null;
+  isMadeToOrder?: boolean;
 }
 
 const getColorHex = (colorName: string): string => {
@@ -55,7 +59,9 @@ export default function ProductCard({
   onToggleSave,
   isPreorder = false,
   preorderDeadline,
+  isMadeToOrder,
 }: ProductCardProps) {
+  const mtoActive = isMadeToOrderProduct({ isMadeToOrder, slug });
   const [isHovered, setIsHovered] = useState(false);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [hoveredSize, setHoveredSize] = useState<string | null>(null);
@@ -66,6 +72,13 @@ export default function ProductCard({
   const allSizes = Object.entries(sizes).map(([size, stock]) => ({ size, stock }));
   const maxImages = Math.min(images.length, 3);
   const displayImage = images[currentImageIndex] || images[0];
+  const canOptimizeImage = Boolean(
+    displayImage &&
+    (displayImage.startsWith('/') ||
+      /^https:\/\/(ufosport\.cz|www\.ufosport\.cz|res\.cloudinary\.com|[^/]+\.ufs\.sh|utfs\.io)\//.test(
+        displayImage
+      ))
+  );
 
   const handleSizeClick = (e: React.MouseEvent, size: string) => {
     e.preventDefault();
@@ -107,21 +120,27 @@ export default function ProductCard({
         }}
       >
         <div className="relative overflow-hidden aspect-product flex items-center justify-center bg-white" style={{ padding: '0px' }}>
-          <img
-            src={displayImage}
-            alt={name}
-            className="object-contain w-full h-full"
-            style={{ transform: 'scale(1)' }}
-          />
+          {displayImage && (
+            <Image
+              src={displayImage}
+              alt={name}
+              fill
+              sizes="(max-width: 768px) 50vw, 25vw"
+              className="object-contain"
+              unoptimized={!canOptimizeImage}
+            />
+          )}
 
-          {/* Preorder badge - top-left */}
-          {isPreorder && preorderDeadline && (
+          {/* Made-to-order or Preorder badge - top-left */}
+          {mtoActive ? (
+            <MadeToOrderCardBadge />
+          ) : isPreorder && preorderDeadline ? (
             <PreorderCardBadge
               deadline={preorderDeadline}
               deliveryEstimate="18.–23. 12."
             />
-          )}
-          
+          ) : null}
+
           {onToggleSave && (
             <button
               onClick={handleHeartClick}
@@ -136,7 +155,7 @@ export default function ProductCard({
                 stroke="black"
                 strokeWidth="1.75"
               >
-                <path 
+                <path
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"
@@ -150,9 +169,9 @@ export default function ProductCard({
               <button
                 onClick={handlePrevImage}
                 className="absolute z-10 hover:opacity-70 transition-opacity"
-                style={{ 
-                  left: '8px', 
-                  top: '50%', 
+                style={{
+                  left: '8px',
+                  top: '50%',
                   transform: 'translateY(-50%)',
                   background: 'none',
                   border: 'none',
@@ -161,16 +180,16 @@ export default function ProductCard({
                 }}
               >
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="black" strokeWidth="1">
-                  <path d="M10 12L6 8L10 4" strokeLinecap="round" strokeLinejoin="round"/>
+                  <path d="M10 12L6 8L10 4" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
               </button>
-              
+
               <button
                 onClick={handleNextImage}
                 className="absolute z-10 hover:opacity-70 transition-opacity"
-                style={{ 
-                  right: '8px', 
-                  top: '50%', 
+                style={{
+                  right: '8px',
+                  top: '50%',
                   transform: 'translateY(-50%)',
                   background: 'none',
                   border: 'none',
@@ -179,16 +198,16 @@ export default function ProductCard({
                 }}
               >
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="black" strokeWidth="1">
-                  <path d="M6 4L10 8L6 12" strokeLinecap="round" strokeLinejoin="round"/>
+                  <path d="M6 4L10 8L6 12" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
               </button>
             </>
           )}
         </div>
-        
+
         <div className="product-info-container text-center relative md:absolute md:bottom-16 md:left-0 md:right-0 md:pt-0 md:py-0" style={{ background: 'transparent', paddingTop: '2px', paddingBottom: '4px' }}>
           {isHovered && maxImages > 1 ? (
-            <div 
+            <div
               className="flex justify-center gap-1"
               style={{ marginBottom: '4px', height: '18px', alignItems: 'center' }}
             >
@@ -208,7 +227,7 @@ export default function ProductCard({
               ))}
             </div>
           ) : (
-            <h3 
+            <h3
               className="uppercase"
               style={{
                 fontFamily: '"Helvetica Neue Condensed Bold", "Helvetica Neue", Helvetica, Arial, sans-serif',
@@ -230,9 +249,9 @@ export default function ProductCard({
               {name}
             </h3>
           )}
-          
+
           {isHovered && allSizes.length > 0 ? (
-            <div 
+            <div
               className="flex justify-center gap-1 flex-wrap px-1"
               style={{ marginBottom: '1px' }}
             >
@@ -271,14 +290,14 @@ export default function ProductCard({
               })}
             </div>
           ) : !isHovered ? (
-            <p 
+            <p
               className="text-small"
               style={{ marginBottom: '1px', WebkitTextStroke: '3px white', paintOrder: 'stroke fill', color: '#000000', backgroundColor: 'transparent' }}
             >
               {colorCount} {getCzechColorPlural(colorCount)}
             </p>
           ) : null}
-          
+
           {isHovered && colorCount > 0 ? (
             <div className="flex justify-center gap-1">
               {[...Array(Math.min(colorCount, 5))].map((_, i) => (

@@ -38,6 +38,9 @@ export async function GET(request: NextRequest) {
         images: true,
         category: true,
         color: true,
+        isPreorder: true,
+        preorderDeadline: true,
+        isMadeToOrder: true,
       },
     });
 

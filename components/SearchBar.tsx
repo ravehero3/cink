@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useSearchBarStore } from '@/lib/search-bar-store';
 import Link from 'next/link';
+import { isMadeToOrderProduct } from '@/lib/made-to-order';
 
 interface SearchResult {
   id: string;
@@ -11,6 +12,7 @@ interface SearchResult {
   price: number;
   category: string;
   images: string[];
+  isMadeToOrder?: boolean;
 }
 
 export default function SearchBar() {
@@ -144,7 +146,14 @@ export default function SearchBar() {
                     )}
                     <div className="flex-1 min-w-0">
                       <div className="text-sm font-bold uppercase truncate">{result.name}</div>
-                      <div className="text-xs uppercase mt-1">{result.category}</div>
+                      <div className="flex items-center gap-2 mt-1">
+                        <span className="text-xs uppercase">{result.category}</span>
+                        {isMadeToOrderProduct(result) && (
+                          <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 border border-black bg-white text-black">
+                            NA OBJEDNÁVKU
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <div className="text-sm flex-shrink-0">{result.price} Kč</div>
                   </div>

@@ -13,6 +13,7 @@ interface Product {
   colorCount?: number;
   isPreorder?: boolean;
   preorderDeadline?: string | null;
+  isMadeToOrder?: boolean;
 }
 
 interface ProductsGridProps {
@@ -53,6 +54,7 @@ export default function ProductsGrid({ products, savedProducts = [], onToggleSav
               onToggleSave={onToggleSave}
               isPreorder={product.isPreorder}
               preorderDeadline={product.preorderDeadline ? String(product.preorderDeadline) : null}
+              isMadeToOrder={product.isMadeToOrder}
             />
           );
         })}

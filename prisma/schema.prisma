@@ -60,6 +60,7 @@ model Product {
   ogImage            String?
   isPreorder         Boolean         @default(false)
   preorderDeadline   DateTime?
+  isMadeToOrder      Boolean         @default(false)
   novinkysProduct    NovinkysProduct?
   // New fields for TAŠKA and PLAKÁT
   dimensions         String?         @db.Text  // For TAŠKA: dimensions, for PLAKÁT: A3+ info

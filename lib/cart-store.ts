@@ -11,6 +11,7 @@ export interface CartItem {
   image: string;
   color: string;
   category?: string;
+  isMadeToOrder?: boolean;
 }
 
 interface CartStore {

@@ -53,6 +53,7 @@ export default function EditProductPage({ params }: { params: { id: string } }) 
   const [sizeChartData, setSizeChartData] = useState<SizeChartData | null>(null);
   const [isPreorder, setIsPreorder] = useState(false);
   const [preorderDeadline, setPreorderDeadline] = useState('');
+  const [isMadeToOrder, setIsMadeToOrder] = useState(false);
   const [formData, setFormData] = useState({
     name: '',
     description: '',
@@ -115,6 +116,7 @@ export default function EditProductPage({ params }: { params: { id: string } }) 
           setSizeChartData(product.sizeChartData || null);
           setProductImage(product.productImage || null);
           setIsPreorder(product.isPreorder || false);
+          setIsMadeToOrder(product.isMadeToOrder || false);
           if (product.preorderDeadline) {
             setPreorderDeadline(isoToPragueLocal(product.preorderDeadline));
           }
@@ -155,8 +157,9 @@ export default function EditProductPage({ params }: { params: { id: string } }) 
           sizeChartData,
           productType: formData.productType || null,
           productImage,
-          isPreorder,
-          preorderDeadline: isPreorder && preorderDeadline ? pragueLocalToISO(preorderDeadline) : null,
+          isPreorder: isMadeToOrder ? false : isPreorder,
+          preorderDeadline: !isMadeToOrder && isPreorder && preorderDeadline ? pragueLocalToISO(preorderDeadline) : null,
+          isMadeToOrder,
         }),
       });
 
@@ -202,7 +205,7 @@ export default function EditProductPage({ params }: { params: { id: string } }) 
           href="/admin/produkty"
           className="flex items-center justify-center w-8 h-8 border border-black bg-white text-black hover:bg-black hover:text-white transition-colors"
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
         </Link>
         <div>
           <h1 className="admin-title">
@@ -297,11 +300,10 @@ export default function EditProductPage({ params }: { params: { id: string } }) 
                       key={type}
                       type="button"
                       onClick={() => setFormData({ ...formData, productType: type })}
-                      className={`px-3 py-1.5 text-xs uppercase font-medium tracking-wider border border-black transition-colors ${
-                        formData.productType === type
+                      className={`px-3 py-1.5 text-xs uppercase font-medium tracking-wider border border-black transition-colors ${formData.productType === type
                           ? 'bg-black text-white'
                           : 'bg-white text-black hover:bg-black hover:text-white'
-                      }`}
+                        }`}
                     >
                       {type === '' ? 'Neurčeno' : type}
                     </button>
@@ -360,7 +362,7 @@ export default function EditProductPage({ params }: { params: { id: string } }) 
                   value={formData.productInfo}
                   onChange={(e) => setFormData({ ...formData, productInfo: e.target.value })}
                   className={textareaCls}
-                  placeholder="Materiály, vlastnosti, certifikace…"
+                  placeholder="[DOPLNIT: materiál, gramáž, způsob tisku]"
                 />
               </div>
 
@@ -372,7 +374,7 @@ export default function EditProductPage({ params }: { params: { id: string } }) 
                     value={formData.sizeFit}
                     onChange={(e) => setFormData({ ...formData, sizeFit: e.target.value })}
                     className={textareaCls}
-                    placeholder="Informace o velikostech a střihu…"
+                    placeholder="[DOPLNIT: rozměry v cm]"
                   />
                 </div>
               )}
@@ -384,7 +386,7 @@ export default function EditProductPage({ params }: { params: { id: string } }) 
                   value={formData.shippingInfo}
                   onChange={(e) => setFormData({ ...formData, shippingInfo: e.target.value })}
                   className={textareaCls}
-                  placeholder="Informace o dopravě a vrácení zboží…"
+                  placeholder="[DOPLNIT: dopravci a ceny]"
                 />
               </div>
 
@@ -396,7 +398,7 @@ export default function EditProductPage({ params }: { params: { id: string } }) 
                     value={formData.careInfo}
                     onChange={(e) => setFormData({ ...formData, careInfo: e.target.value })}
                     className={textareaCls}
-                    placeholder="Pokyny pro praní a údržbu…"
+                    placeholder="[DOPLNIT: pokyny z etikety]"
                   />
                 </div>
               )}
@@ -462,13 +464,34 @@ export default function EditProductPage({ params }: { params: { id: string } }) 
                       </div>
                     ))}
                   </div>
-                  <div className={`text-xs uppercase tracking-wider font-medium p-2 border border-black ${
-                    totalStock === 0 ? 'bg-black text-white' : 'bg-white text-black'
-                  }`}>
+                  <div className={`text-xs uppercase tracking-wider font-medium p-2 border border-black ${totalStock === 0 ? 'bg-black text-white' : 'bg-white text-black'
+                    }`}>
                     {totalStock === 0 ? '[!] Produkt bude bez skladu' : `Celkem: ${totalStock} ks`}
                   </div>
                 </div>
               )}
+            </div>
+
+            {/* Made to order */}
+            <div className="bg-white border border-black p-5">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wider text-black">Výroba na objednávku</p>
+                  <p className="text-[10px] uppercase text-[#666666] mt-0.5">Produkt se tiskne a šije po objednání</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !isMadeToOrder;
+                    setIsMadeToOrder(next);
+                    if (next) setIsPreorder(false);
+                  }}
+                  className={`px-3 py-1.5 text-xs uppercase font-bold tracking-wider border border-black transition-colors ${isMadeToOrder ? 'bg-black text-white' : 'bg-white text-black'
+                    }`}
+                >
+                  {isMadeToOrder ? 'ANO' : 'NE'}
+                </button>
+              </div>
             </div>
 
             {/* Preorder */}
@@ -480,10 +503,13 @@ export default function EditProductPage({ params }: { params: { id: string } }) 
                 </div>
                 <button
                   type="button"
-                  onClick={() => setIsPreorder(!isPreorder)}
-                  className={`px-3 py-1.5 text-xs uppercase font-bold tracking-wider border border-black transition-colors ${
-                    isPreorder ? 'bg-black text-white' : 'bg-white text-black'
-                  }`}
+                  onClick={() => {
+                    const next = !isPreorder;
+                    setIsPreorder(next);
+                    if (next) setIsMadeToOrder(false);
+                  }}
+                  className={`px-3 py-1.5 text-xs uppercase font-bold tracking-wider border border-black transition-colors ${isPreorder ? 'bg-black text-white' : 'bg-white text-black'
+                    }`}
                 >
                   {isPreorder ? 'ANO' : 'NE'}
                 </button>
@@ -516,9 +542,8 @@ export default function EditProductPage({ params }: { params: { id: string } }) 
                 <button
                   type="button"
                   onClick={() => setFormData({ ...formData, isVisible: !formData.isVisible })}
-                  className={`px-3 py-1.5 text-xs uppercase font-bold tracking-wider border border-black transition-colors ${
-                    formData.isVisible ? 'bg-black text-white' : 'bg-white text-black'
-                  }`}
+                  className={`px-3 py-1.5 text-xs uppercase font-bold tracking-wider border border-black transition-colors ${formData.isVisible ? 'bg-black text-white' : 'bg-white text-black'
+                    }`}
                 >
                   {formData.isVisible ? 'ANO' : 'NE'}
                 </button>

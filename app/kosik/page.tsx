@@ -11,6 +11,7 @@ import { useEffect, useState, useRef } from 'react';
 import CartLineItem from '@/components/CartLineItem';
 import DeleteConfirmModal from '@/components/DeleteConfirmModal';
 import AnimatedButton from '@/components/AnimatedButton';
+import { analyzeCartComposition, MADE_TO_ORDER_DEFAULTS } from '@/lib/made-to-order';
 
 interface Product {
   id: string;
@@ -104,7 +105,7 @@ export default function CartPage() {
         } else if (data.products && Array.isArray(data.products)) {
           products = data.products;
         }
-        
+
         const productsWithImage = products.map((p: any) => ({
           ...p,
           image: p.productImage || (p.images && p.images.length > 0 ? p.images[0] : ''),
@@ -183,7 +184,7 @@ export default function CartPage() {
     setSavingItem(item.productId);
     try {
       addProduct(item.productId);
-      
+
       if (session?.user) {
         await fetch('/api/saved-products', {
           method: 'POST',
@@ -191,7 +192,7 @@ export default function CartPage() {
           body: JSON.stringify({ productId: item.productId }),
         });
       }
-      
+
       removeItem(item.productId, item.size);
     } catch (error) {
       console.error('Error saving product:', error);
@@ -425,7 +426,7 @@ export default function CartPage() {
                   VYBRÁNO PRO VÁS
                 </h3>
               </div>
-              
+
               <div style={{ position: 'relative', width: '100%', height: '1000px' }} className="carousel-container">
                 {emptyVybranoCanScrollLeft && (
                   <button
@@ -443,7 +444,7 @@ export default function CartPage() {
                       opacity: 0,
                       transition: 'opacity 0.2s ease'
                     }}
-                  className="carousel-arrow"
+                    className="carousel-arrow"
                   >
                     <svg style={{ width: '14px', height: '14px', stroke: '#000', fill: 'none' }} viewBox="0 0 24 24" strokeWidth="2">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
@@ -466,7 +467,7 @@ export default function CartPage() {
                       opacity: 0,
                       transition: 'opacity 0.2s ease'
                     }}
-                  className="carousel-arrow"
+                    className="carousel-arrow"
                   >
                     <svg style={{ width: '14px', height: '14px', stroke: '#000', fill: 'none' }} viewBox="0 0 24 24" strokeWidth="2">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
@@ -474,25 +475,25 @@ export default function CartPage() {
                   </button>
                 )}
 
-                <div 
+                <div
                   ref={desktopEmptyVybranoRef}
                   onScroll={updateEmptyVybranoArrows}
-                  style={{ 
-                    display: 'flex', 
-                    overflowX: 'auto', 
-                    overflowY: 'hidden', 
-                    gap: '0', 
-                    padding: '0', 
-                    scrollBehavior: 'smooth', 
-                    WebkitOverflowScrolling: 'touch', 
-                    scrollbarWidth: 'none', 
-                    scrollSnapType: 'x mandatory', 
-                    cursor: 'grab', 
-                    userSelect: 'none', 
-                    WebkitUserSelect: 'none', 
+                  style={{
+                    display: 'flex',
+                    overflowX: 'auto',
+                    overflowY: 'hidden',
+                    gap: '0',
+                    padding: '0',
+                    scrollBehavior: 'smooth',
+                    WebkitOverflowScrolling: 'touch',
+                    scrollbarWidth: 'none',
+                    scrollSnapType: 'x mandatory',
+                    cursor: 'grab',
+                    userSelect: 'none',
+                    WebkitUserSelect: 'none',
                     width: '100%',
                     height: '100%'
-                  }} 
+                  }}
                   className="select-none"
                 >
                   {selectedProducts.map((product, index) => (
@@ -575,7 +576,7 @@ export default function CartPage() {
                   VYBRÁNO PRO VÁS
                 </h3>
               </div>
-              
+
               <div ref={mobileEmptyVybranoRef} style={{ display: 'flex', overflowX: 'auto', overflowY: 'hidden', gap: '0', padding: '0', scrollBehavior: 'smooth', WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none', scrollSnapType: 'x mandatory', cursor: 'grab', userSelect: 'none', WebkitUserSelect: 'none', width: '100%' }} className="select-none">
                 {selectedProducts.map((product, index) => (
                   <div key={product.id} style={{ display: 'flex', flex: '0 0 calc(50% - 0.5px)', scrollSnapAlign: 'start', scrollSnapStop: 'always' }}>
@@ -624,7 +625,7 @@ export default function CartPage() {
                   PROHLÍŽELI JSTE
                 </h3>
               </div>
-              
+
               <div style={{ position: 'relative', width: '100%', height: '1000px' }} className="carousel-container">
                 {recentlyViewedCanScrollLeft && (
                   <button
@@ -673,25 +674,25 @@ export default function CartPage() {
                   </button>
                 )}
 
-                <div 
+                <div
                   ref={desktopRecentlyViewedRef}
                   onScroll={updateRecentlyViewedArrows}
-                  style={{ 
-                    display: 'flex', 
-                    overflowX: 'auto', 
-                    overflowY: 'hidden', 
-                    gap: '0', 
-                    padding: '0', 
-                    scrollBehavior: 'smooth', 
-                    WebkitOverflowScrolling: 'touch', 
-                    scrollbarWidth: 'none', 
-                    scrollSnapType: 'x mandatory', 
-                    cursor: 'grab', 
-                    userSelect: 'none', 
-                    WebkitUserSelect: 'none', 
+                  style={{
+                    display: 'flex',
+                    overflowX: 'auto',
+                    overflowY: 'hidden',
+                    gap: '0',
+                    padding: '0',
+                    scrollBehavior: 'smooth',
+                    WebkitOverflowScrolling: 'touch',
+                    scrollbarWidth: 'none',
+                    scrollSnapType: 'x mandatory',
+                    cursor: 'grab',
+                    userSelect: 'none',
+                    WebkitUserSelect: 'none',
                     width: '100%',
                     height: '100%'
-                  }} 
+                  }}
                   className="select-none"
                 >
                   {recentlyViewed.map((product, index) => (
@@ -774,7 +775,7 @@ export default function CartPage() {
                   PROHLÍŽELI JSTE
                 </h3>
               </div>
-              
+
               <div ref={recentlyViewedRef} style={{ display: 'flex', overflowX: 'auto', overflowY: 'hidden', gap: '0', padding: '0', scrollBehavior: 'smooth', WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none', scrollSnapType: 'x mandatory', cursor: 'grab', userSelect: 'none', WebkitUserSelect: 'none', width: '100%' }} className="select-none">
                 {recentlyViewed.map((product, index) => (
                   <div key={product.id} style={{ display: 'flex', flex: '0 0 calc(50% - 0.5px)', scrollSnapAlign: 'start', scrollSnapStop: 'always' }}>
@@ -841,7 +842,11 @@ export default function CartPage() {
           flexDirection: 'column',
           gap: '8px'
         }}>
-          <p style={{ fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif', fontSize: '11px', fontWeight: 400, margin: '0', color: '#000', lineHeight: '1.4' }}>• Odesíláme ASAP</p>
+          <p style={{ fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif', fontSize: '11px', fontWeight: 400, margin: '0', color: '#000', lineHeight: '1.4' }}>
+            {analyzeCartComposition(items).hasMadeToOrder
+              ? `• Vyrábíme na objednávku, odesíláme do ${MADE_TO_ORDER_DEFAULTS.MADE_TO_ORDER_MAX_DAYS} dnů`
+              : '• Odesíláme ASAP'}
+          </p>
           <p style={{ fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif', fontSize: '11px', fontWeight: 400, margin: '0', color: '#000', lineHeight: '1.4' }}>• Možnost vrácení do 14ti dnů</p>
           <p style={{ fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif', fontSize: '11px', fontWeight: 400, margin: '0', color: '#000', lineHeight: '1.4' }}>• VOODOO808 natiskne vaše tričko</p>
           <p style={{ fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif', fontSize: '11px', fontWeight: 400, margin: '0', color: '#000', lineHeight: '1.4' }}>• AKA47 odešle vaší objednávkou</p>
@@ -1031,7 +1036,7 @@ export default function CartPage() {
       </div>
     );
   }
-  
+
   return (
     <>
       <style>{`
@@ -1167,6 +1172,7 @@ export default function CartPage() {
                   size={item.size}
                   quantity={item.quantity}
                   category={item.category}
+                  isMadeToOrder={item.isMadeToOrder}
                   layout="page"
                   isFirstItem={index === 0}
                   isSavingForLater={savingItem === item.productId}
@@ -1442,7 +1448,7 @@ export default function CartPage() {
                 backgroundColor: '#000',
                 zIndex: 10
               }} />
-              
+
               {/* Left vertical line */}
               <div style={{
                 position: 'absolute',
@@ -1454,7 +1460,7 @@ export default function CartPage() {
                 backgroundColor: '#000',
                 zIndex: 8
               }} />
-              
+
               {/* Right vertical line */}
               <div style={{
                 position: 'absolute',
@@ -1466,7 +1472,7 @@ export default function CartPage() {
                 backgroundColor: '#000',
                 zIndex: 8
               }} />
-              
+
               {/* Price Section */}
               <div style={{
                 borderBottom: '1px solid #000',
@@ -2108,7 +2114,9 @@ export default function CartPage() {
                 lineHeight: '1.3',
                 textAlign: 'center'
               }}>
-                Nakupujte bezpečně a my vám pošleme váš balíček ASAP
+                {analyzeCartComposition(items).hasMadeToOrder
+                  ? `Objednané kousky vyrábíme na míru a odesíláme do ${MADE_TO_ORDER_DEFAULTS.MADE_TO_ORDER_MAX_DAYS} dnů`
+                  : 'Nakupujte bezpečně a my vám pošleme váš balíček ASAP'}
               </p>
             </div>
           </div>

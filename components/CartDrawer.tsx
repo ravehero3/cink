@@ -12,6 +12,7 @@ import AnimatedButton from './AnimatedButton';
 import DeleteConfirmModal from './DeleteConfirmModal';
 import CartLineItem from './CartLineItem';
 import { useRouter } from 'next/navigation';
+import { analyzeCartComposition, MADE_TO_ORDER_DEFAULTS } from '@/lib/made-to-order';
 
 function SavedItemsButton({ onClose }: { onClose: () => void }) {
   const [isHovered, setIsHovered] = useState(false);
@@ -68,20 +69,20 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
   const recentlyViewedProducts = useRecentlyViewedStore((state) => state.products);
   const recentlyViewed = useMemo(() => recentlyViewedProducts.slice(0, 3), [recentlyViewedProducts]);
   const total = useMemo(() => getTotal(), [items]);
-  
+
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [deleteItemData, setDeleteItemData] = useState<{ productId: string; productName: string; size: string } | null>(null);
   const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [selectedProducts, setSelectedProducts] = useState<Product[]>([]);
-  
+
   // Arrow visibility state for VYBRÁNO PRO VÁS
   const [vybranoCanScrollLeft, setVybranoCanScrollLeft] = useState(false);
   const [vybranoCanScrollRight, setVybranoCanScrollRight] = useState(false);
-  
+
   // Arrow visibility state for PROHLÍŽELI JSTE
   const [prohlizeniCanScrollLeft, setProhlizeniCanScrollLeft] = useState(false);
   const [prohlizeniCanScrollRight, setProhlizeniCanScrollRight] = useState(false);
-  
+
   // Refs for drag scrolling
   const vybrranoRef = useRef<HTMLDivElement>(null);
   const prohlizeniRef = useRef<HTMLDivElement>(null);
@@ -112,7 +113,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
         } else if (data.products && Array.isArray(data.products)) {
           products = data.products;
         }
-        
+
         // Use productImage (featured) if available, otherwise fall back to first image
         const productsWithImage = products.map((p: any) => ({
           ...p,
@@ -222,7 +223,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
       // Set initial cursor
       vybrranoRef.current.style.cursor = 'grab';
       prohlizeniRef.current.style.cursor = 'grab';
-      
+
       // Enable drag scroll
       const cleanup1 = enableDragScroll(vybrranoRef);
       const cleanup2 = enableDragScroll(prohlizeniRef);
@@ -241,7 +242,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
         updateVybranoArrows();
         updateProhlizeniArrows();
       }, 100);
-      
+
       return () => {
         cleanup1?.();
         cleanup2?.();
@@ -306,20 +307,18 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
   return (
     <>
       <div
-        className={`fixed inset-0 bg-black z-[998] transition-opacity duration-300 ${
-          isOpen ? 'opacity-50' : 'opacity-0 pointer-events-none'
-        }`}
+        className={`fixed inset-0 bg-black z-[998] transition-opacity duration-300 ${isOpen ? 'opacity-50' : 'opacity-0 pointer-events-none'
+          }`}
         onClick={handleOverlayClick}
       />
-      
+
       <div
-        className={`fixed top-0 right-0 h-full w-full md:w-[956px] bg-white z-[999] transform transition-transform duration-300 ease-in-out ${
-          isOpen ? 'translate-x-0' : 'translate-x-full'
-        }`}
+        className={`fixed top-0 right-0 h-full w-full md:w-[956px] bg-white z-[999] transform transition-transform duration-300 ease-in-out ${isOpen ? 'translate-x-0' : 'translate-x-full'
+          }`}
       >
         <div className="h-full flex flex-col md:border-l border-black">
           <div className="border-b border-black relative" style={{ height: '44px', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#24e053' }}>
-            <h2 
+            <h2
               style={{
                 fontFamily: 'BB-Condensed-Bold, "Helvetica Neue Condensed Bold", "Helvetica Neue", Helvetica, Arial, sans-serif',
                 fontSize: '14px',
@@ -367,7 +366,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
               <div className="flex flex-col" style={{ display: 'flex', flexDirection: 'column' }}>
                 {/* Empty Cart Section */}
                 <div style={{ height: '200px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', paddingLeft: '24px', paddingRight: '24px', borderBottom: '1px solid #000' }}>
-                  <p 
+                  <p
                     style={{
                       fontFamily: 'BB-Regular, "Helvetica Neue", Helvetica, Arial, sans-serif',
                       fontSize: '14px',
@@ -385,7 +384,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                 {/* VYBRÁNO PRO VÁS Section */}
                 <div style={{ borderBottom: '1px solid #000', display: 'flex', flexDirection: 'column' }}>
                   <div style={{ borderBottom: '1px solid #000', height: '40px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <h3 
+                    <h3
                       style={{
                         fontFamily: 'BB-Condensed-Bold, "Helvetica Neue Condensed Bold", "Helvetica Neue", Helvetica, Arial, sans-serif',
                         fontSize: '13px',
@@ -442,19 +441,19 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                         </svg>
                       </button>
                     )}
-                    <div 
+                    <div
                       ref={vybrranoRef}
                       onScroll={updateVybranoArrows}
-                      style={{ 
-                        display: 'flex', 
-                        overflowX: 'auto', 
-                        overflowY: 'hidden', 
-                        gap: '0', 
-                        paddingLeft: '0', 
-                        paddingRight: '0', 
+                      style={{
+                        display: 'flex',
+                        overflowX: 'auto',
+                        overflowY: 'hidden',
+                        gap: '0',
+                        paddingLeft: '0',
+                        paddingRight: '0',
                         paddingTop: '0',
                         paddingBottom: '0',
-                        scrollBehavior: 'smooth', 
+                        scrollBehavior: 'smooth',
                         WebkitOverflowScrolling: 'touch',
                         scrollbarWidth: 'none',
                         scrollSnapType: 'x mandatory',
@@ -518,7 +517,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                 {recentlyViewed.length > 0 && items.length === 0 && (
                   <div style={{ borderBottom: '1px solid #000', display: 'flex', flexDirection: 'column' }}>
                     <div style={{ borderBottom: '1px solid #000', height: '40px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <h3 
+                      <h3
                         style={{
                           fontFamily: 'BB-Condensed-Bold, "Helvetica Neue Condensed Bold", "Helvetica Neue", Helvetica, Arial, sans-serif',
                           fontSize: '13px',
@@ -575,19 +574,19 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                           </svg>
                         </button>
                       )}
-                      <div 
+                      <div
                         ref={prohlizeniRef}
                         onScroll={updateProhlizeniArrows}
-                        style={{ 
-                          display: 'flex', 
-                          overflowX: 'auto', 
-                          overflowY: 'hidden', 
-                          gap: '0', 
-                          paddingLeft: '0', 
-                          paddingRight: '0', 
+                        style={{
+                          display: 'flex',
+                          overflowX: 'auto',
+                          overflowY: 'hidden',
+                          gap: '0',
+                          paddingLeft: '0',
+                          paddingRight: '0',
                           paddingTop: '0',
                           paddingBottom: '0',
-                          scrollBehavior: 'smooth', 
+                          scrollBehavior: 'smooth',
                           WebkitOverflowScrolling: 'touch',
                           scrollbarWidth: 'none',
                           scrollSnapType: 'x mandatory',
@@ -597,90 +596,94 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                         }}
                         className="select-none"
                       >
-                      {recentlyViewed.map((product, index) => (
-                        <div key={product.id} style={{ display: 'flex', flex: '0 0 calc(66.666% - 0.67px)', scrollSnapAlign: 'start', scrollSnapStop: 'always' }}>
-                          {index > 0 && <div style={{ width: '1px', backgroundColor: '#000', flex: '0 0 1px' }} />}
-                          <Link
-                            href={`/produkty/${product.slug}`}
-                            onClick={onClose}
-                            style={{ display: 'flex', flexDirection: 'column', width: '100%', paddingTop: '16px', paddingBottom: '16px', paddingLeft: '14px', paddingRight: '14px', textDecoration: 'none' }}
-                            className="hover:opacity-80 transition-opacity"
-                          >
-                            <div style={{ position: 'relative', width: '100%', aspectRatio: '1 / 1', backgroundColor: '#ffffff', overflow: 'hidden', marginBottom: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                              {product.image && (
-                                <img
-                                  src={product.image}
-                                  alt={product.name}
-                                  style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
-                                  loading="lazy"
-                                  onError={(e) => {
-                                    const img = e.target as HTMLImageElement;
-                                    img.style.display = 'none';
-                                  }}
-                                />
-                              )}
-                            </div>
-                            <h4 style={{
-                              fontFamily: 'BB-Condensed-Bold, "Helvetica Neue Condensed Bold", "Helvetica Neue", Helvetica, Arial, sans-serif',
-                              fontSize: '13px',
-                              fontWeight: 700,
-                              textTransform: 'uppercase',
-                              marginTop: 0,
-                              marginBottom: '4px',
-                              letterSpacing: '0.03em',
-                              fontStretch: 'condensed',
-                              color: '#000000',
-                              lineHeight: '1.2',
-                              textAlign: 'center'
-                            }}>
-                              {product.name}
-                            </h4>
-                            <p style={{
-                              fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
-                              fontSize: '11px',
-                              fontWeight: 400,
-                              lineHeight: '1.2',
-                              color: '#000000',
-                              margin: '0 0 6px 0',
-                              textAlign: 'center'
-                            }}>{product.price} Kč</p>
-                            <div style={{
-                              fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
-                              fontSize: '11px',
-                              fontWeight: 400,
-                              lineHeight: '1.2',
-                              color: '#000000',
-                              textDecoration: 'underline',
-                              textAlign: 'center'
-                            }}>
-                              Přidat do košíku
-                            </div>
-                          </Link>
-                        </div>
-                      ))}
-                    </div>
+                        {recentlyViewed.map((product, index) => (
+                          <div key={product.id} style={{ display: 'flex', flex: '0 0 calc(66.666% - 0.67px)', scrollSnapAlign: 'start', scrollSnapStop: 'always' }}>
+                            {index > 0 && <div style={{ width: '1px', backgroundColor: '#000', flex: '0 0 1px' }} />}
+                            <Link
+                              href={`/produkty/${product.slug}`}
+                              onClick={onClose}
+                              style={{ display: 'flex', flexDirection: 'column', width: '100%', paddingTop: '16px', paddingBottom: '16px', paddingLeft: '14px', paddingRight: '14px', textDecoration: 'none' }}
+                              className="hover:opacity-80 transition-opacity"
+                            >
+                              <div style={{ position: 'relative', width: '100%', aspectRatio: '1 / 1', backgroundColor: '#ffffff', overflow: 'hidden', marginBottom: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                {product.image && (
+                                  <img
+                                    src={product.image}
+                                    alt={product.name}
+                                    style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }}
+                                    loading="lazy"
+                                    onError={(e) => {
+                                      const img = e.target as HTMLImageElement;
+                                      img.style.display = 'none';
+                                    }}
+                                  />
+                                )}
+                              </div>
+                              <h4 style={{
+                                fontFamily: 'BB-Condensed-Bold, "Helvetica Neue Condensed Bold", "Helvetica Neue", Helvetica, Arial, sans-serif',
+                                fontSize: '13px',
+                                fontWeight: 700,
+                                textTransform: 'uppercase',
+                                marginTop: 0,
+                                marginBottom: '4px',
+                                letterSpacing: '0.03em',
+                                fontStretch: 'condensed',
+                                color: '#000000',
+                                lineHeight: '1.2',
+                                textAlign: 'center'
+                              }}>
+                                {product.name}
+                              </h4>
+                              <p style={{
+                                fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
+                                fontSize: '11px',
+                                fontWeight: 400,
+                                lineHeight: '1.2',
+                                color: '#000000',
+                                margin: '0 0 6px 0',
+                                textAlign: 'center'
+                              }}>{product.price} Kč</p>
+                              <div style={{
+                                fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
+                                fontSize: '11px',
+                                fontWeight: 400,
+                                lineHeight: '1.2',
+                                color: '#000000',
+                                textDecoration: 'underline',
+                                textAlign: 'center'
+                              }}>
+                                Přidat do košíku
+                              </div>
+                            </Link>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   </div>
                 )}
 
                 {/* Info Section */}
                 <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '14px', borderBottom: '1px solid #000' }}>
-                  <div style={{ 
+                  <div style={{
                     fontFamily: 'BB-Regular, "Helvetica Neue", Helvetica, Arial, sans-serif',
                     fontSize: '12px',
                     fontWeight: 400,
                     lineHeight: '1.5',
                     letterSpacing: '0.8px'
                   }}>
-                    <p style={{ margin: '0 0 6px 0' }}>• Odesíláme ASAP</p>
+                    <p style={{ margin: '0 0 6px 0' }}>
+                      {analyzeCartComposition(items).hasMadeToOrder
+                        ? `• Vyrábíme na objednávku, odeslání do ${MADE_TO_ORDER_DEFAULTS.MADE_TO_ORDER_MAX_DAYS} dnů`
+                        : '• Odesíláme ASAP'}
+                    </p>
                     <p style={{ margin: '0 0 6px 0' }}>• Možnost vrácení do 14ti dnů</p>
                     <p style={{ margin: '0 0 6px 0' }}>• VOODOO808 natiskne vaše triko</p>
                     <p style={{ margin: '0' }}>• AKA47 odešle vaší objednávku</p>
                   </div>
                   <div className="flex items-center justify-center">
-                    <img 
-                      src="/payment-methods.jpg" 
-                      alt="Payment Methods: Visa, Mastercard, GoPay, PayPal, Apple Pay" 
+                    <img
+                      src="/payment-methods.jpg"
+                      alt="Payment Methods: Visa, Mastercard, GoPay, PayPal, Apple Pay"
                       style={{ height: '56px', width: 'auto' }}
                     />
                   </div>
@@ -701,6 +704,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                     size={item.size}
                     quantity={item.quantity}
                     category={item.category}
+                    isMadeToOrder={item.isMadeToOrder}
                     onUpdateQuantity={updateQuantity}
                     onRemove={handleOpenDeleteModal}
                     onSaveForLater={handleSaveForLater}
@@ -711,7 +715,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                 {/* VYBRÁNO PRO VÁS Section */}
                 <div style={{ borderTop: '1px solid #000', borderBottom: '1px solid #000', display: 'flex', flexDirection: 'column', flex: '0 0 auto' }}>
                   <div style={{ borderBottom: '1px solid #000', height: '40px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <h3 
+                    <h3
                       style={{
                         fontFamily: 'BB-Condensed-Bold, "Helvetica Neue Condensed Bold", "Helvetica Neue", Helvetica, Arial, sans-serif',
                         fontSize: '13px',
@@ -768,26 +772,26 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                         </svg>
                       </button>
                     )}
-                    <div 
+                    <div
                       ref={vybrranoRef}
                       onScroll={updateVybranoArrows}
-                      style={{ 
-                        display: 'flex', 
-                        overflowX: 'auto', 
-                        overflowY: 'hidden', 
-                        gap: '0', 
-                        paddingLeft: '0', 
-                        paddingRight: '0', 
-                        paddingTop: '0', 
-                        paddingBottom: '0', 
-                        scrollBehavior: 'smooth', 
-                        WebkitOverflowScrolling: 'touch', 
-                        scrollbarWidth: 'none', 
-                        scrollSnapType: 'x mandatory', 
-                        flex: 1, 
-                        cursor: 'grab', 
-                        userSelect: 'none', 
-                        WebkitUserSelect: 'none' 
+                      style={{
+                        display: 'flex',
+                        overflowX: 'auto',
+                        overflowY: 'hidden',
+                        gap: '0',
+                        paddingLeft: '0',
+                        paddingRight: '0',
+                        paddingTop: '0',
+                        paddingBottom: '0',
+                        scrollBehavior: 'smooth',
+                        WebkitOverflowScrolling: 'touch',
+                        scrollbarWidth: 'none',
+                        scrollSnapType: 'x mandatory',
+                        flex: 1,
+                        cursor: 'grab',
+                        userSelect: 'none',
+                        WebkitUserSelect: 'none'
                       }}
                       className="select-none"
                     >
@@ -850,7 +854,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
               <div style={{
                 borderTop: '1px solid #000'
               }} />
-              
+
               {/* Pricing section - 64px height */}
               <div style={{
                 height: '64px',
@@ -884,7 +888,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
                     79 Kč
                   </span>
                 </div>
-                
+
                 <div style={{
                   display: 'flex',
                   justifyContent: 'space-between',
@@ -919,7 +923,7 @@ export default function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
               <div style={{
                 borderTop: '1px solid #000'
               }} />
-              
+
               {/* Buttons section */}
               <div style={{
                 padding: '12px',

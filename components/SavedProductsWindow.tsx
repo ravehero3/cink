@@ -4,6 +4,7 @@ import type { MouseEvent } from 'react';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSavedProductsStore } from '@/lib/saved-products-store';
+import { isMadeToOrderProduct } from '@/lib/made-to-order';
 
 interface Product {
   id: string;
@@ -109,6 +110,9 @@ export default function SavedProductsWindow({ isOpen, onClose }: SavedProductsWi
                           {product.name}
                         </h3>
                         <p className="text-small">{product.price} Kč</p>
+                        {isMadeToOrderProduct(product as any) && (
+                          <p className="text-[10px] uppercase font-bold mt-xs tracking-wider">NA OBJEDNÁVKU</p>
+                        )}
                       </div>
                     </Link>
                     <button

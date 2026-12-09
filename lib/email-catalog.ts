@@ -13,11 +13,17 @@ import {
   FONT_STACK,
   HEADING_STACK,
   toAbsoluteUrl,
+  DEFAULT_PRODUCT_PHOTOS,
   type CatalogItem,
   type EmailTemplateParams,
   type EmailTemplateCustomization,
   type LinkedProduct,
 } from './email-layout';
+import {
+  analyzeCartComposition,
+  getMadeToOrderDeliveryEstimate,
+  MADE_TO_ORDER_DEFAULTS,
+} from './made-to-order';
 
 export type { EmailTemplateCustomization, LinkedProduct };
 
@@ -48,151 +54,151 @@ export const EMAIL_CATALOG: {
   category: 'transactional' | 'journey';
   marketing: boolean;
 }[] = [
-  {
-    id: 'ORDER_CONFIRMATION',
-    label: 'Potvrzení objednávky',
-    description: 'Odesílá se zákazníkovi ihned po vytvoření objednávky.',
-    trigger: 'Automaticky',
-    triggerDetail: 'Po odeslání objednávky',
-    category: 'transactional',
-    marketing: false,
-  },
-  {
-    id: 'PAYMENT_SUCCESS',
-    label: 'Platba přijata',
-    description: 'Odesílá se po úspěšném potvrzení platby přes GoPay.',
-    trigger: 'Automaticky',
-    triggerDetail: 'Po potvrzení platby (GoPay)',
-    category: 'transactional',
-    marketing: false,
-  },
-  {
-    id: 'SHIPPING_NOTIFICATION',
-    label: 'Zásilka na cestě',
-    description: 'Odesílá se při změně stavu objednávky na „Odesláno“.',
-    trigger: 'Manuálně',
-    triggerDetail: 'Změnou stavu objednávky',
-    category: 'transactional',
-    marketing: false,
-  },
-  {
-    id: 'NEWSLETTER_WELCOME',
-    label: 'Uvítací newsletter',
-    description: 'Odesílá se při přihlášení k odběru novinek.',
-    trigger: 'Automaticky',
-    triggerDetail: 'Při přihlášení k newsletteru',
-    category: 'transactional',
-    marketing: true,
-  },
-  {
-    id: 'PASSWORD_RESET',
-    label: 'Obnovení hesla',
-    description: 'Odesílá se při žádosti o reset hesla.',
-    trigger: 'Automaticky',
-    triggerDetail: 'Při žádosti o reset hesla',
-    category: 'transactional',
-    marketing: false,
-  },
-  {
-    id: 'ADMIN_ORDER_NOTIFICATION',
-    label: 'Notifikace adminu',
-    description: 'Interní zpráva o nové objednávce.',
-    trigger: 'Automaticky',
-    triggerDetail: 'Po odeslání objednávky',
-    category: 'transactional',
-    marketing: false,
-  },
-  {
-    id: 'ABANDONED_CART',
-    label: 'Zapomenutý košík',
-    description: 'První připomínka nedokončené objednávky.',
-    trigger: 'Cesta',
-    triggerDetail: 'Cca 2 hodiny po nečinnosti v košíku',
-    category: 'journey',
-    marketing: true,
-  },
-  {
-    id: 'CART_REMINDER_DISCOUNT',
-    label: 'Košík se slevou',
-    description: 'Druhá připomínka košíku s osobním slevovým kódem.',
-    trigger: 'Cesta',
-    triggerDetail: 'Cca 24 hodin po první připomínce',
-    category: 'journey',
-    marketing: true,
-  },
-  {
-    id: 'POST_PURCHASE_DISCOUNT',
-    label: 'Sleva po nákupu',
-    description: 'Poděkování za nákup a osobní slevový kód na další objednávku.',
-    trigger: 'Cesta',
-    triggerDetail: '2 dny po zaplacené objednávce',
-    category: 'journey',
-    marketing: true,
-  },
-  {
-    id: 'REVIEW_REQUEST',
-    label: 'Žádost o recenzi',
-    description: 'Prosba o zpětnou vazbu po doručení.',
-    trigger: 'Cesta',
-    triggerDetail: '7 dní po odeslání zásilky',
-    category: 'journey',
-    marketing: true,
-  },
-  {
-    id: 'WINBACK',
-    label: 'Návrat ke značce',
-    description: 'Sleva pro zákazníky, kteří dlouho nenakoupili.',
-    trigger: 'Cesta',
-    triggerDetail: '60 dní od poslední objednávky',
-    category: 'journey',
-    marketing: true,
-  },
-  {
-    id: 'NEWSLETTER_COLLECTION',
-    label: 'Představení kolekce',
-    description: 'Druhý e-mail v newsletterové cestě — kolekce a svět UFO.',
-    trigger: 'Cesta',
-    triggerDetail: '3 dny po přihlášení k newsletteru',
-    category: 'journey',
-    marketing: true,
-  },
-  {
-    id: 'NEWSLETTER_FIRST_ORDER',
-    label: 'Sleva na první nákup',
-    description: 'Osobní kód pro odběratele bez dokončené objednávky.',
-    trigger: 'Cesta',
-    triggerDetail: '7 dní po přihlášení, pokud ještě nenakoupili',
-    category: 'journey',
-    marketing: true,
-  },
-  {
-    id: 'ACCOUNT_WELCOME',
-    label: 'Vítejte v účtu',
-    description: 'Potvrzení registrace zákaznického účtu.',
-    trigger: 'Cesta',
-    triggerDetail: 'Ihned po vytvoření účtu',
-    category: 'journey',
-    marketing: false,
-  },
-  {
-    id: 'PAYMENT_REMINDER',
-    label: 'Připomínka platby',
-    description: 'Připomínka nedokončené platby u vytvořené objednávky.',
-    trigger: 'Cesta',
-    triggerDetail: '3 hodiny po objednávce, pokud není zaplaceno',
-    category: 'journey',
-    marketing: false,
-  },
-  {
-    id: 'CROSS_SELL',
-    label: 'Doplňte look',
-    description: 'Návrh dalších kousků po nákupu.',
-    trigger: 'Cesta',
-    triggerDetail: '10 dní po zaplacené objednávce',
-    category: 'journey',
-    marketing: true,
-  },
-];
+    {
+      id: 'ORDER_CONFIRMATION',
+      label: 'Potvrzení objednávky',
+      description: 'Odesílá se zákazníkovi ihned po vytvoření objednávky.',
+      trigger: 'Automaticky',
+      triggerDetail: 'Po odeslání objednávky',
+      category: 'transactional',
+      marketing: false,
+    },
+    {
+      id: 'PAYMENT_SUCCESS',
+      label: 'Platba přijata',
+      description: 'Odesílá se po úspěšném potvrzení platby přes GoPay.',
+      trigger: 'Automaticky',
+      triggerDetail: 'Po potvrzení platby (GoPay)',
+      category: 'transactional',
+      marketing: false,
+    },
+    {
+      id: 'SHIPPING_NOTIFICATION',
+      label: 'Zásilka na cestě',
+      description: 'Odesílá se při změně stavu objednávky na „Odesláno“.',
+      trigger: 'Manuálně',
+      triggerDetail: 'Změnou stavu objednávky',
+      category: 'transactional',
+      marketing: false,
+    },
+    {
+      id: 'NEWSLETTER_WELCOME',
+      label: 'Uvítací newsletter',
+      description: 'Odesílá se při přihlášení k odběru novinek.',
+      trigger: 'Automaticky',
+      triggerDetail: 'Při přihlášení k newsletteru',
+      category: 'transactional',
+      marketing: true,
+    },
+    {
+      id: 'PASSWORD_RESET',
+      label: 'Obnovení hesla',
+      description: 'Odesílá se při žádosti o reset hesla.',
+      trigger: 'Automaticky',
+      triggerDetail: 'Při žádosti o reset hesla',
+      category: 'transactional',
+      marketing: false,
+    },
+    {
+      id: 'ADMIN_ORDER_NOTIFICATION',
+      label: 'Notifikace adminu',
+      description: 'Interní zpráva o nové objednávce.',
+      trigger: 'Automaticky',
+      triggerDetail: 'Po odeslání objednávky',
+      category: 'transactional',
+      marketing: false,
+    },
+    {
+      id: 'ABANDONED_CART',
+      label: 'Zapomenutý košík',
+      description: 'První připomínka nedokončené objednávky.',
+      trigger: 'Cesta',
+      triggerDetail: 'Cca 2 hodiny po nečinnosti v košíku',
+      category: 'journey',
+      marketing: true,
+    },
+    {
+      id: 'CART_REMINDER_DISCOUNT',
+      label: 'Košík se slevou',
+      description: 'Druhá připomínka košíku s osobním slevovým kódem.',
+      trigger: 'Cesta',
+      triggerDetail: 'Cca 24 hodin po první připomínce',
+      category: 'journey',
+      marketing: true,
+    },
+    {
+      id: 'POST_PURCHASE_DISCOUNT',
+      label: 'Sleva po nákupu',
+      description: 'Poděkování za nákup a osobní slevový kód na další objednávku.',
+      trigger: 'Cesta',
+      triggerDetail: '2 dny po zaplacené objednávce',
+      category: 'journey',
+      marketing: true,
+    },
+    {
+      id: 'REVIEW_REQUEST',
+      label: 'Žádost o recenzi',
+      description: 'Prosba o zpětnou vazbu po doručení.',
+      trigger: 'Cesta',
+      triggerDetail: '7 dní po odeslání zásilky',
+      category: 'journey',
+      marketing: true,
+    },
+    {
+      id: 'WINBACK',
+      label: 'Návrat ke značce',
+      description: 'Sleva pro zákazníky, kteří dlouho nenakoupili.',
+      trigger: 'Cesta',
+      triggerDetail: '60 dní od poslední objednávky',
+      category: 'journey',
+      marketing: true,
+    },
+    {
+      id: 'NEWSLETTER_COLLECTION',
+      label: 'Představení kolekce',
+      description: 'Druhý e-mail v newsletterové cestě — kolekce a svět UFO.',
+      trigger: 'Cesta',
+      triggerDetail: '3 dny po přihlášení k newsletteru',
+      category: 'journey',
+      marketing: true,
+    },
+    {
+      id: 'NEWSLETTER_FIRST_ORDER',
+      label: 'Sleva na první nákup',
+      description: 'Osobní kód pro odběratele bez dokončené objednávky.',
+      trigger: 'Cesta',
+      triggerDetail: '7 dní po přihlášení, pokud ještě nenakoupili',
+      category: 'journey',
+      marketing: true,
+    },
+    {
+      id: 'ACCOUNT_WELCOME',
+      label: 'Vítejte v účtu',
+      description: 'Potvrzení registrace zákaznického účtu.',
+      trigger: 'Cesta',
+      triggerDetail: 'Ihned po vytvoření účtu',
+      category: 'journey',
+      marketing: false,
+    },
+    {
+      id: 'PAYMENT_REMINDER',
+      label: 'Připomínka platby',
+      description: 'Připomínka nedokončené platby u vytvořené objednávky.',
+      trigger: 'Cesta',
+      triggerDetail: '3 hodiny po objednávce, pokud není zaplaceno',
+      category: 'journey',
+      marketing: false,
+    },
+    {
+      id: 'CROSS_SELL',
+      label: 'Doplňte look',
+      description: 'Návrh dalších kousků po nákupu.',
+      trigger: 'Cesta',
+      triggerDetail: '10 dní po zaplacené objednávce',
+      category: 'journey',
+      marketing: true,
+    },
+  ];
 
 export interface EmailVars {
   customerName?: string;
@@ -319,15 +325,20 @@ function buildTemplateParams(type: EmailType, vars: EmailVars): EmailTemplatePar
   const finalTotal = Math.max(0, totalRaw - discountRaw).toLocaleString('cs-CZ');
 
   const { primary: primaryBoughtPhoto, grid: boughtGridPhotos } = getProductPhotos(items, vars);
+  const cartComp = analyzeCartComposition(items as Array<{ slug?: string }>);
+  const mtoEstimate = getMadeToOrderDeliveryEstimate();
 
   switch (type) {
     case 'ORDER_CONFIRMATION':
       return {
         subject: `Děkujeme za objednávku ${order}`,
-        preheader: 'Obdrželi jsme vaši objednávku. Nyní dokončete platbu.',
+        preheader: cartComp.hasMadeToOrder
+          ? `Vaše objednávka se nyní vyrábí. Odeslání do ${MADE_TO_ORDER_DEFAULTS.MADE_TO_ORDER_MAX_DAYS} dnů.`
+          : 'Obdrželi jsme vaši objednávku. Nyní dokončete platbu.',
         header2Title: 'Děkujeme za objednávku',
-        header2Subtitle:
-          'Obdrželi jsme vaši objednávku a brzy ji zpracujeme. Nyní prosím dokončete platbu, abychom mohli zásilku expedovat. Pokud vaše objednávka obsahuje předobjednávkové zboží, bude expedováno ihned po uzavření předobjednávek a naskladnění.',
+        header2Subtitle: cartComp.hasMadeToOrder
+          ? `Vaše objednávka se nyní vyrábí. Odeslání do ${MADE_TO_ORDER_DEFAULTS.MADE_TO_ORDER_MAX_DAYS} dnů. Pošleme vám e-mail s číslem pro sledování. Odhadované doručení: ${mtoEstimate.formatted}${mtoEstimate.isAfterChristmas ? ' (doručení po Vánocích)' : ''}.${cartComp.isMixed ? ' Objednávka obsahuje položky na objednávku i skladem – vše odešleme společně po dokončení výroby.' : ''}`
+          : 'Obdrželi jsme vaši objednávku a brzy ji zpracujeme. Nyní prosím dokončete platbu, abychom mohli zásilku expedovat. Pokud vaše objednávka obsahuje předobjednávkové zboží, bude expedováno ihned po uzavření předobjednávek a naskladnění.',
         heroImage: {
           src: primaryBoughtPhoto,
           height: 600,
@@ -339,21 +350,21 @@ function buildTemplateParams(type: EmailType, vars: EmailVars): EmailTemplatePar
             <tr><td valign="top" style="padding:0 12px 10px 0;font-size:15px;line-height:20px;">Číslo objednávky</td><td align="right" valign="top" style="padding:0 0 10px;font-size:15px;line-height:20px;font-weight:600;">${order}</td></tr>
             <tr><td valign="top" style="padding:0 12px 10px 0;font-size:15px;line-height:20px;">Datum objednávky</td><td align="right" valign="top" style="padding:0 0 10px;font-size:15px;line-height:20px;font-weight:600;">${vars.orderDate || new Date().toLocaleDateString('cs-CZ')}</td></tr>
             ${items
-              .map(
-                (item) => {
-                  const itemHref = item.slug ? `${WEBSITE_URL}/produkt/${item.slug}` : undefined;
-                  const imgTag = item.image
-                    ? `<td valign="middle" style="padding-right:12px;">
+            .map(
+              (item) => {
+                const itemHref = item.slug ? `${WEBSITE_URL}/produkt/${item.slug}` : undefined;
+                const imgTag = item.image
+                  ? `<td valign="middle" style="padding-right:12px;">
                         ${itemHref ? `<a href="${itemHref}" target="_blank" style="display:block;border:0;line-height:0;">` : ''}
                         <img src="${toAbsoluteUrl(item.image)}" width="48" height="48" alt="${item.name}" style="display:block;width:48px;height:48px;object-fit:cover;border:1px solid #333333;" />
                         ${itemHref ? `</a>` : ''}
                       </td>`
-                    : '';
-                  const nameTag = itemHref
-                    ? `<a href="${itemHref}" target="_blank" style="color:#000000;text-decoration:underline;"><span style="font-weight:600;">${item.name}</span></a>`
-                    : `<span style="font-weight:600;color:#000000;">${item.name}</span>`;
+                  : '';
+                const nameTag = itemHref
+                  ? `<a href="${itemHref}" target="_blank" style="color:#000000;text-decoration:underline;"><span style="font-weight:600;">${item.name}</span></a>`
+                  : `<span style="font-weight:600;color:#000000;">${item.name}</span>`;
 
-                  return `
+                return `
                     <tr>
                       <td valign="top" style="padding:0 12px 10px 0;font-size:15px;line-height:20px;">
                         <table role="presentation" cellpadding="0" cellspacing="0" border="0">
@@ -370,9 +381,9 @@ function buildTemplateParams(type: EmailType, vars: EmailVars): EmailTemplatePar
                       </td>
                     </tr>
                   `;
-                }
-              )
-              .join('')}
+              }
+            )
+            .join('')}
             <tr><td valign="top" style="padding:0 12px 10px 0;font-size:15px;line-height:20px;">Místo vyzvednutí</td><td align="right" valign="top" style="padding:0 0 10px;font-size:15px;line-height:20px;font-weight:600;">${shippingLocation}</td></tr>
             <tr><td valign="top" style="padding:0 12px 10px 0;font-size:15px;line-height:20px;">Celkem</td><td align="right" valign="top" style="padding:0 0 10px;font-size:15px;line-height:20px;font-weight:600;">${total} Kč</td></tr>
           </table>
@@ -396,7 +407,9 @@ function buildTemplateParams(type: EmailType, vars: EmailVars): EmailTemplatePar
         subject: `Platba za objednávku ${order} byla přijata`,
         preheader: 'Vaši platbu jsme úspěšně přijali.',
         header2Title: 'Platba přijata',
-        header2Subtitle: 'Děkujeme, vaši platbu jsme úspěšně přijali. Zásilku brzy připravíme k odeslání.',
+        header2Subtitle: cartComp.hasMadeToOrder
+          ? `Děkujeme, vaši platbu jsme úspěšně přijali. Vaše objednávka se nyní vyrábí (odeslání do ${MADE_TO_ORDER_DEFAULTS.MADE_TO_ORDER_MAX_DAYS} dnů). Po odeslání vám pošleme e-mail s číslem pro sledování.`
+          : 'Děkujeme, vaši platbu jsme úspěšně přijali. Zásilku brzy připravíme k odeslání.',
         heroImage: {
           src: primaryBoughtPhoto,
           height: 600,
@@ -526,21 +539,21 @@ function buildTemplateParams(type: EmailType, vars: EmailVars): EmailTemplatePar
             <tr><td valign="top" style="padding:0 12px 8px 0;font-size:15px;line-height:20px;">Vytvořeno</td><td align="right" valign="top" style="padding:0 0 8px;font-size:15px;line-height:20px;font-weight:600;">${vars.orderDate || new Date().toLocaleDateString('cs-CZ')}</td></tr>
             <tr><td colspan="2" style="padding:12px 0 8px;"><div style="height:1px;background:#e5e5e5;font-size:0;line-height:0;">&nbsp;</div></td></tr>
             ${items
-              .map(
-                (item) => {
-                  const itemHref = item.slug ? `${WEBSITE_URL}/produkt/${item.slug}` : undefined;
-                  const imgTag = item.image
-                    ? `<td valign="middle" style="padding-right:12px;">
+            .map(
+              (item) => {
+                const itemHref = item.slug ? `${WEBSITE_URL}/produkt/${item.slug}` : undefined;
+                const imgTag = item.image
+                  ? `<td valign="middle" style="padding-right:12px;">
                         ${itemHref ? `<a href="${itemHref}" target="_blank" style="display:block;border:0;line-height:0;">` : ''}
                         <img src="${toAbsoluteUrl(item.image)}" width="48" height="48" alt="${item.name}" style="display:block;width:48px;height:48px;object-fit:cover;border:1px solid #e5e5e5;" />
                         ${itemHref ? `</a>` : ''}
                       </td>`
-                    : '';
-                  const nameTag = itemHref
-                    ? `<a href="${itemHref}" target="_blank" style="color:#000000;text-decoration:underline;"><span style="font-weight:600;">${item.name}</span></a>`
-                    : `<span style="font-weight:600;color:#000000;">${item.name}</span>`;
+                  : '';
+                const nameTag = itemHref
+                  ? `<a href="${itemHref}" target="_blank" style="color:#000000;text-decoration:underline;"><span style="font-weight:600;">${item.name}</span></a>`
+                  : `<span style="font-weight:600;color:#000000;">${item.name}</span>`;
 
-                  return `
+                return `
                     <tr>
                       <td valign="top" style="padding:0 12px 10px 0;font-size:15px;line-height:20px;">
                         <table role="presentation" cellpadding="0" cellspacing="0" border="0">
@@ -557,9 +570,9 @@ function buildTemplateParams(type: EmailType, vars: EmailVars): EmailTemplatePar
                       </td>
                     </tr>
                   `;
-                }
-              )
-              .join('')}
+              }
+            )
+            .join('')}
             <tr><td colspan="2" style="padding:8px 0;"><div style="height:1px;background:#000000;font-size:0;line-height:0;">&nbsp;</div></td></tr>
             <tr><td valign="top" style="padding:4px 12px 8px 0;font-size:16px;line-height:22px;font-weight:700;">Celkem k úhradě</td><td align="right" valign="top" style="padding:4px 0 8px;font-size:16px;line-height:22px;font-weight:700;">${total} Kč</td></tr>
           </table>
@@ -587,19 +600,18 @@ function buildTemplateParams(type: EmailType, vars: EmailVars): EmailTemplatePar
         infoHtml: `
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;">
             ${items
-              .map(
-                (item) =>
-                  `<tr>
+            .map(
+              (item) =>
+                `<tr>
                     <td valign="top" style="padding:0 12px 10px 0;font-size:15px;line-height:20px;">
                       <table role="presentation" cellpadding="0" cellspacing="0" border="0">
                         <tr>
-                          ${
-                            item.image
-                              ? `<td valign="middle" style="padding-right:12px;">
+                          ${item.image
+                  ? `<td valign="middle" style="padding-right:12px;">
                                   <img src="${item.image}" width="48" height="48" alt="${item.name}" style="display:block;width:48px;height:48px;object-fit:cover;border:1px solid #333333;" />
                                 </td>`
-                              : ''
-                          }
+                  : ''
+                }
                           <td valign="middle" style="font-size:15px;line-height:20px;">
                             <span style="font-weight:600;">${item.name}</span>${item.size ? ` · ${item.size}` : ''} · ${item.quantity}×
                           </td>
@@ -610,8 +622,8 @@ function buildTemplateParams(type: EmailType, vars: EmailVars): EmailTemplatePar
                       ${item.price.toLocaleString('cs-CZ')} Kč
                     </td>
                   </tr>`
-              )
-              .join('')}
+            )
+            .join('')}
             <tr><td valign="top" style="padding:0 12px 10px 0;font-size:15px;line-height:20px;">Celkem</td><td align="right" valign="top" style="padding:0 0 10px;font-size:15px;line-height:20px;font-weight:600;">${total} Kč</td></tr>
           </table>
         `,
@@ -695,11 +707,11 @@ function buildTemplateParams(type: EmailType, vars: EmailVars): EmailTemplatePar
           <p style="margin:0 0 14px;">Vaše recenze pomáhá ostatním vybrat správnou velikost i produkt. Zabere to jen chvilku.</p>
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;">
             ${items
-              .map(
-                (item) =>
-                  `<tr><td valign="top" style="padding:0 12px 8px 0;font-size:15px;line-height:20px;">${item.name}</td><td align="right" valign="top" style="padding:0 0 8px;font-size:15px;line-height:20px;font-weight:600;">${item.size || 'UNI'}</td></tr>`
-              )
-              .join('')}
+            .map(
+              (item) =>
+                `<tr><td valign="top" style="padding:0 12px 8px 0;font-size:15px;line-height:20px;">${item.name}</td><td align="right" valign="top" style="padding:0 0 8px;font-size:15px;line-height:20px;font-weight:600;">${item.size || 'UNI'}</td></tr>`
+            )
+            .join('')}
           </table>
         `,
         actionText: 'Napište nám, co si o produktech myslíte.',

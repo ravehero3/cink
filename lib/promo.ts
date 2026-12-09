@@ -11,6 +11,10 @@ export async function validatePromoCode(
   customerEmail?: string,
   options?: ValidatePromoOptions
 ) {
+  if (process.env.DISCOUNTS_ENABLED !== 'true') {
+    return { ok: false as const, error: 'Slevové kódy jsou momentálně vypnuté', status: 400 };
+  }
+
   const cleanCode = code.trim().toUpperCase();
   const cleanEmail = customerEmail?.trim().toLowerCase() || '';
 

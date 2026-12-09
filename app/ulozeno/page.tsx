@@ -8,6 +8,7 @@ import Image from 'next/image';
 import { useSavedProductsStore } from '@/lib/saved-products-store';
 import { useCartStore } from '@/lib/cart-store';
 import AnimatedButton from '@/components/AnimatedButton';
+import { isMadeToOrderProduct } from '@/lib/made-to-order';
 
 interface Product {
   id: string;
@@ -18,6 +19,7 @@ interface Product {
   category: string;
   color: string;
   productImage?: string;
+  isMadeToOrder?: boolean;
 }
 
 function AnimatedLink({ href, text }: { href: string; text: string }) {
@@ -497,12 +499,12 @@ export default function SavedProductsPage() {
     if (status === 'authenticated') {
       const hasNewIds = savedProductIds.some(id => !lastSyncedIdsRef.current.includes(id));
       const needsInitialSync = lastSyncedIdsRef.current.length === 0;
-      
+
       if (!syncInProgressRef.current && (hasNewIds || needsInitialSync)) {
         console.log('[ULOŽENÉ PRODUKTY] Authenticated user, syncing and fetching from database');
         syncAndFetchSavedProducts();
       }
-    } 
+    }
     else if (status === 'unauthenticated') {
       console.log('[ULOŽENÉ PRODUKTY] Unauthenticated user, using Zustand store. SavedIds:', savedProductIds);
       if (savedProductIds.length > 0) {
@@ -512,7 +514,7 @@ export default function SavedProductsPage() {
         console.log('[ULOŽENÉ PRODUKTY] No saved products in Zustand');
         setLoading(false);
       }
-    } 
+    }
     else if (status === 'loading') {
       setLoading(true);
     }
@@ -524,11 +526,11 @@ export default function SavedProductsPage() {
   const syncAndFetchSavedProducts = async () => {
     if (syncInProgressRef.current) return;
     syncInProgressRef.current = true;
-    
+
     try {
       const localIds = useSavedProductsStore.getState().savedIds;
       console.log('[ULOŽENÉ PRODUKTY] Local saved IDs:', localIds);
-      
+
       const response = await fetch('/api/saved-products');
       if (!response.ok) {
         console.error('[ULOŽENÉ PRODUKTY] Failed to fetch from database, keeping local IDs');
@@ -539,18 +541,18 @@ export default function SavedProductsPage() {
         }
         return;
       }
-      
+
       const data = await response.json();
       console.log('[ULOŽENÉ PRODUKTY] Fetched from database:', data);
       const dbProducts = data || [];
       const dbIds = dbProducts.map((p: Product) => p.id);
-      
+
       const idsToSync = localIds.filter((id: string) => !dbIds.includes(id));
       console.log('[ULOŽENÉ PRODUKTY] IDs to sync to database:', idsToSync);
-      
+
       const failedSyncIds: string[] = [];
       const successSyncIds: string[] = [];
-      
+
       if (idsToSync.length > 0) {
         console.log('[ULOŽENÉ PRODUKTY] Syncing local saved products to database...');
         for (const productId of idsToSync) {
@@ -572,10 +574,10 @@ export default function SavedProductsPage() {
           }
         }
       }
-      
+
       let finalProducts = dbProducts;
       let finalDbIds = dbIds;
-      
+
       if (successSyncIds.length > 0) {
         const refreshResponse = await fetch('/api/saved-products');
         if (refreshResponse.ok) {
@@ -584,21 +586,21 @@ export default function SavedProductsPage() {
           finalDbIds = finalProducts.map((p: Product) => p.id);
         }
       }
-      
+
       const unsyncedIds = localIds.filter((id: string) => !finalDbIds.includes(id));
       if (unsyncedIds.length > 0) {
         console.log('[ULOŽENÉ PRODUKTY] Fetching product data for unsynced IDs:', unsyncedIds);
         const unsyncedProductsData = await fetchProductsByIds(unsyncedIds);
         finalProducts = [...finalProducts, ...unsyncedProductsData];
       }
-      
+
       const mergedIds = Array.from(new Set([...finalDbIds, ...localIds]));
       console.log('[ULOŽENÉ PRODUKTY] Final merged IDs:', mergedIds);
-      
+
       setSavedIds(mergedIds);
       setProducts(finalProducts);
       lastSyncedIdsRef.current = mergedIds;
-      
+
       if (failedSyncIds.length > 0) {
         console.warn('[ULOŽENÉ PRODUKTY] Some products could not be synced to database:', failedSyncIds);
       }
@@ -631,7 +633,7 @@ export default function SavedProductsPage() {
       if (response.ok) {
         const data = await response.json();
         setProducts(data || []);
-        
+
         const dbIds = (data || []).map((p: Product) => p.id);
         setSavedIds(dbIds);
       }
@@ -652,7 +654,7 @@ export default function SavedProductsPage() {
 
       const params = new URLSearchParams();
       savedProductIds.forEach(id => params.append('id', id));
-      
+
       const response = await fetch(`/api/products?${params.toString()}`);
       if (response.ok) {
         const data = await response.json();
@@ -673,7 +675,7 @@ export default function SavedProductsPage() {
   const handleRemove = async (productId: string) => {
     removeProduct(productId);
     setProducts(products.filter(p => p.id !== productId));
-    
+
     if (session?.user) {
       try {
         await fetch(`/api/saved-products?productId=${productId}`, {
@@ -688,23 +690,26 @@ export default function SavedProductsPage() {
   const handleMoveToCart = async (product: Product) => {
     try {
       setAddingToCart(product.id);
-      
+
       const response = await fetch(`/api/products/${product.slug}`);
       if (!response.ok) {
         throw new Error('Failed to fetch product details');
       }
-      
+
       const fullProduct = await response.json();
       const sizes = (fullProduct.sizes || {}) as Record<string, number>;
-      
-      const availableSize = Object.entries(sizes).find(([_, stock]) => stock > 0)?.[0];
-      
+      const isMto = isMadeToOrderProduct(fullProduct);
+      const sizeEntries = Object.entries(sizes);
+      const availableSize = isMto
+        ? (sizeEntries.find(([_, stock]) => stock > 0)?.[0] || sizeEntries[0]?.[0])
+        : sizeEntries.find(([_, stock]) => stock > 0)?.[0];
+
       if (!availableSize) {
         alert('Žádná velikost není k dispozici');
         setAddingToCart(null);
         return;
       }
-      
+
       addItem({
         productId: product.id,
         name: product.name,
@@ -715,19 +720,20 @@ export default function SavedProductsPage() {
         image: product.productImage || product.images[0],
         color: product.color,
         category: product.category,
+        isMadeToOrder: isMto,
       });
-      
+
       removeProduct(product.id);
       setProducts(products.filter(p => p.id !== product.id));
-      
+
       if (session?.user) {
         await fetch(`/api/saved-products?productId=${product.id}`, {
           method: 'DELETE',
         });
       }
-      
+
       setAddingToCart(null);
-      
+
     } catch (error) {
       console.error('Error moving to cart:', error);
       alert('Chyba při přidávání do košíku');
@@ -739,8 +745,8 @@ export default function SavedProductsPage() {
   if (loading) {
     return (
       <div className="min-h-screen bg-white relative">
-        <div className="hidden md:block" style={{position: 'absolute', left: 'calc(50vw - 350px)', top: 0, bottom: 0, width: '1px', backgroundColor: '#000', zIndex: 5, pointerEvents: 'none'}} />
-        <div className="hidden md:block" style={{position: 'absolute', right: 'calc(50vw - 350px)', top: 0, bottom: 0, width: '1px', backgroundColor: '#000', zIndex: 5, pointerEvents: 'none'}} />
+        <div className="hidden md:block" style={{ position: 'absolute', left: 'calc(50vw - 350px)', top: 0, bottom: 0, width: '1px', backgroundColor: '#000', zIndex: 5, pointerEvents: 'none' }} />
+        <div className="hidden md:block" style={{ position: 'absolute', right: 'calc(50vw - 350px)', top: 0, bottom: 0, width: '1px', backgroundColor: '#000', zIndex: 5, pointerEvents: 'none' }} />
       </div>
     );
   }
@@ -808,7 +814,7 @@ export default function SavedProductsPage() {
             backgroundColor: '#000',
             zIndex: 1
           }} />
-          
+
           {/* Bottom border - 995px wide to extend to vertical lines */}
           <div style={{
             position: 'absolute',
@@ -819,7 +825,7 @@ export default function SavedProductsPage() {
             backgroundColor: '#000',
             zIndex: 1
           }} />
-          
+
           <div className="group" style={{ position: 'relative', zIndex: 2 }}>
             <div
               className="whitespace-nowrap uppercase tracking-tight font-normal text-sm"
@@ -921,308 +927,322 @@ export default function SavedProductsPage() {
           pointerEvents: 'none'
         }} />
 
-      {/* Header - border handled by navigation panel */}
-      <div className="w-full md:w-[1426px]" style={{ position: 'relative', margin: '0 auto', height: '226px', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 16px' }}>
-        <h1 className="text-center uppercase" style={{
-          fontFamily: 'BB-Condensed-Bold, "Helvetica Neue Condensed Bold", "Helvetica Neue", Helvetica, Arial, sans-serif',
-          fontSize: '22px',
-          fontWeight: 700,
-          lineHeight: '22px',
-          letterSpacing: '0.03em',
-          fontStretch: 'condensed',
-          margin: 0
+        {/* Header - border handled by navigation panel */}
+        <div className="w-full md:w-[1426px]" style={{ position: 'relative', margin: '0 auto', height: '226px', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 16px' }}>
+          <h1 className="text-center uppercase" style={{
+            fontFamily: 'BB-Condensed-Bold, "Helvetica Neue Condensed Bold", "Helvetica Neue", Helvetica, Arial, sans-serif',
+            fontSize: '22px',
+            fontWeight: 700,
+            lineHeight: '22px',
+            letterSpacing: '0.03em',
+            fontStretch: 'condensed',
+            margin: 0
+          }}>
+            ULOŽENÉ POLOŽKY
+          </h1>
+        </div>
+
+        {/* Navigation Panel - with 1426px wide top and bottom borders */}
+        <div className="w-full md:w-[1426px]" style={{
+          position: 'relative',
+          margin: '0 auto',
+          height: '44px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: '24px',
+          padding: '0 16px',
+          overflow: 'visible',
+          zIndex: 10
         }}>
-          ULOŽENÉ POLOŽKY
-        </h1>
-      </div>
+          {/* Top border - 1426px wide to extend to vertical lines */}
+          <div style={{
+            position: 'absolute',
+            top: 0,
+            left: 'calc(50% - 713px)',
+            width: '1426px',
+            height: '1px',
+            backgroundColor: '#000',
+            zIndex: 1
+          }} />
 
-      {/* Navigation Panel - with 1426px wide top and bottom borders */}
-      <div className="w-full md:w-[1426px]" style={{
-        position: 'relative',
-        margin: '0 auto',
-        height: '44px',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: '24px',
-        padding: '0 16px',
-        overflow: 'visible',
-        zIndex: 10
-      }}>
-        {/* Top border - 1426px wide to extend to vertical lines */}
-        <div style={{
-          position: 'absolute',
-          top: 0,
-          left: 'calc(50% - 713px)',
-          width: '1426px',
-          height: '1px',
-          backgroundColor: '#000',
-          zIndex: 1
-        }} />
-        
-        {/* Bottom border - 1426px wide to extend to vertical lines */}
-        <div style={{
-          position: 'absolute',
-          bottom: 0,
-          left: 'calc(50% - 713px)',
-          width: '1426px',
-          height: '1px',
-          backgroundColor: '#000',
-          zIndex: 1
-        }} />
-        
-        <div className="group" style={{ position: 'relative', zIndex: 2 }}>
-          <div
-            className="whitespace-nowrap uppercase tracking-tight font-normal text-sm"
-            style={{
-              fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
-              fontSize: '12px',
-              fontWeight: 400,
-              lineHeight: '19.6px',
-              color: '#000',
-              padding: '0 8px',
-              display: 'block'
-            }}
-          >
-            ULOŽENÉ POLOŽKY ({products.length})
-          </div>
-          <div
-            className="absolute pointer-events-none"
-            style={{
-              inset: '-4px',
-              border: '1px solid #000000',
-              borderRadius: '4px',
-              opacity: isUlozeno ? 1 : 0
-            }}
-          />
-        </div>
-        <div className="group" style={{ position: 'relative', zIndex: 2 }}>
-          <Link
-            href="/kosik"
-            className="whitespace-nowrap uppercase tracking-tight font-normal text-sm"
-            style={{
-              fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
-              fontSize: '12px',
-              fontWeight: 400,
-              lineHeight: '19.6px',
-              color: '#000',
-              textDecoration: 'none',
-              padding: '0 8px',
-              display: 'block'
-            }}
-          >
-            KOŠÍK ({cartItemCount})
-          </Link>
-          <div
-            className="absolute pointer-events-none"
-            style={{
-              inset: '-4px',
-              border: '1px solid #000000',
-              borderRadius: '4px',
-              opacity: isUlozeno ? 0 : 1
-            }}
-          />
-        </div>
-      </div>
+          {/* Bottom border - 1426px wide to extend to vertical lines */}
+          <div style={{
+            position: 'absolute',
+            bottom: 0,
+            left: 'calc(50% - 713px)',
+            width: '1426px',
+            height: '1px',
+            backgroundColor: '#000',
+            zIndex: 1
+          }} />
 
-      <div className="flex-1 flex justify-center w-full" style={{ marginBottom: '40px' }}>
-        <div className="w-full md:w-[1426px]" style={{ position: 'relative', margin: '0 auto', padding: '0', boxSizing: 'border-box' }}>
-          {/* Login Prompt - Only for unauthenticated users */}
-          {status === 'unauthenticated' && (
+          <div className="group" style={{ position: 'relative', zIndex: 2 }}>
             <div
+              className="whitespace-nowrap uppercase tracking-tight font-normal text-sm"
               style={{
-                borderTop: '1px solid #000',
-                borderBottom: '1px solid #000',
-                padding: '16px',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'center',
-                alignItems: 'center',
-                minHeight: '270px',
-                textAlign: 'center'
+                fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
+                fontSize: '12px',
+                fontWeight: 400,
+                lineHeight: '19.6px',
+                color: '#000',
+                padding: '0 8px',
+                display: 'block'
               }}
             >
-              <div style={{ marginBottom: '16px' }}>
-                <h3 style={{
-                  fontFamily: '"Helvetica Neue Condensed Bold", "Helvetica Neue", Helvetica, Arial, sans-serif',
-                  fontSize: '14px',
-                  fontWeight: 700,
-                  textTransform: 'uppercase',
-                  marginBottom: '16px',
-                  lineHeight: '19.6px',
-                  letterSpacing: '0.03em',
-                  fontStretch: 'condensed',
-                  color: '#000'
-                }}>
-                  Nepřipravte se o svůj seznam přání
-                </h3>
-                
-                <p style={{
-                  fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
-                  fontSize: '14px',
-                  fontWeight: 400,
-                  lineHeight: '19.6px',
-                  color: '#000',
-                  margin: 0
-                }}>
-                  Přihlaste se nebo si vytvořte účet a uložte si svůj seznam přání, který můžete prohlížet na jakémkoliv zařízení
-                </p>
-              </div>
-
-              <AnimatedButton
-                text="PŘIHLÁSIT SE"
-                onClick={() => signIn()}
-                variant="black"
-                style={{ borderRadius: '3px', padding: '8px 48px' }}
-              />
+              ULOŽENÉ POLOŽKY ({products.length})
             </div>
-          )}
+            <div
+              className="absolute pointer-events-none"
+              style={{
+                inset: '-4px',
+                border: '1px solid #000000',
+                borderRadius: '4px',
+                opacity: isUlozeno ? 1 : 0
+              }}
+            />
+          </div>
+          <div className="group" style={{ position: 'relative', zIndex: 2 }}>
+            <Link
+              href="/kosik"
+              className="whitespace-nowrap uppercase tracking-tight font-normal text-sm"
+              style={{
+                fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
+                fontSize: '12px',
+                fontWeight: 400,
+                lineHeight: '19.6px',
+                color: '#000',
+                textDecoration: 'none',
+                padding: '0 8px',
+                display: 'block'
+              }}
+            >
+              KOŠÍK ({cartItemCount})
+            </Link>
+            <div
+              className="absolute pointer-events-none"
+              style={{
+                inset: '-4px',
+                border: '1px solid #000000',
+                borderRadius: '4px',
+                opacity: isUlozeno ? 0 : 1
+              }}
+            />
+          </div>
+        </div>
 
-          {/* List Layout - matches CartLineItem page layout exactly */}
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            {products.map((product, index) => (
+        <div className="flex-1 flex justify-center w-full" style={{ marginBottom: '40px' }}>
+          <div className="w-full md:w-[1426px]" style={{ position: 'relative', margin: '0 auto', padding: '0', boxSizing: 'border-box' }}>
+            {/* Login Prompt - Only for unauthenticated users */}
+            {status === 'unauthenticated' && (
               <div
-                key={product.id}
                 style={{
-                  display: 'grid',
-                  gridTemplateColumns: '143px 1fr',
-                  gridTemplateRows: 'auto auto',
-                  border: '1px solid #000',
-                  borderTop: index === 0 ? '1px solid #000' : 'none',
-                  backgroundColor: '#fff',
-                  width: '100%',
-                  boxSizing: 'border-box',
-                }}
-              >
-                {/* Product Image */}
-                <div style={{
-                  backgroundColor: '#d9d9d9',
-                  width: '143px',
-                  height: '143px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  overflow: 'hidden',
-                  margin: 0,
-                }}>
-                  <Link href={`/produkty/${product.slug}`} style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <img
-                      src={product.productImage || product.images[0] || '/placeholder.png'}
-                      alt={product.name}
-                      loading="lazy"
-                      style={{
-                        width: '100%',
-                        height: '100%',
-                        objectFit: 'cover',
-                        display: 'block',
-                      }}
-                    />
-                  </Link>
-                </div>
-
-                {/* Product Info */}
-                <div style={{
-                  padding: '23px 15px 0 16px',
+                  borderTop: '1px solid #000',
+                  borderBottom: '1px solid #000',
+                  padding: '16px',
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: 0,
-                }}>
-                  <Link
-                    href={`/produkty/${product.slug}`}
-                    style={{
-                      margin: '0 0 5px 0',
-                      fontSize: '15.3px',
-                      lineHeight: '17px',
-                      fontWeight: 700,
-                      letterSpacing: '0.03em',
-                      textTransform: 'uppercase',
-                      fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
-                      color: '#000',
-                      textDecoration: 'none',
-                    }}
-                  >
-                    {product.name}
-                  </Link>
-
-                  <div style={{
-                    fontSize: '16.5px',
-                    lineHeight: '19px',
-                    margin: '0 0 10px 0',
-                    fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  minHeight: '270px',
+                  textAlign: 'center'
+                }}
+              >
+                <div style={{ marginBottom: '16px' }}>
+                  <h3 style={{
+                    fontFamily: '"Helvetica Neue Condensed Bold", "Helvetica Neue", Helvetica, Arial, sans-serif',
+                    fontSize: '14px',
+                    fontWeight: 700,
+                    textTransform: 'uppercase',
+                    marginBottom: '16px',
+                    lineHeight: '19.6px',
+                    letterSpacing: '0.03em',
+                    fontStretch: 'condensed',
                     color: '#000'
                   }}>
-                    {product.price} Kč
+                    Nepřipravte se o svůj seznam přání
+                  </h3>
+
+                  <p style={{
+                    fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
+                    fontSize: '14px',
+                    fontWeight: 400,
+                    lineHeight: '19.6px',
+                    color: '#000',
+                    margin: 0
+                  }}>
+                    Přihlaste se nebo si vytvořte účet a uložte si svůj seznam přání, který můžete prohlížet na jakémkoliv zařízení
+                  </p>
+                </div>
+
+                <AnimatedButton
+                  text="PŘIHLÁSIT SE"
+                  onClick={() => signIn()}
+                  variant="black"
+                  style={{ borderRadius: '3px', padding: '8px 48px' }}
+                />
+              </div>
+            )}
+
+            {/* List Layout - matches CartLineItem page layout exactly */}
+            <div style={{ display: 'flex', flexDirection: 'column' }}>
+              {products.map((product, index) => (
+                <div
+                  key={product.id}
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: '143px 1fr',
+                    gridTemplateRows: 'auto auto',
+                    border: '1px solid #000',
+                    borderTop: index === 0 ? '1px solid #000' : 'none',
+                    backgroundColor: '#fff',
+                    width: '100%',
+                    boxSizing: 'border-box',
+                  }}
+                >
+                  {/* Product Image */}
+                  <div style={{
+                    backgroundColor: '#d9d9d9',
+                    width: '143px',
+                    height: '143px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    overflow: 'hidden',
+                    margin: 0,
+                  }}>
+                    <Link href={`/produkty/${product.slug}`} style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <img
+                        src={product.productImage || product.images[0] || '/placeholder.png'}
+                        alt={product.name}
+                        loading="lazy"
+                        style={{
+                          width: '100%',
+                          height: '100%',
+                          objectFit: 'cover',
+                          display: 'block',
+                        }}
+                      />
+                    </Link>
                   </div>
 
+                  {/* Product Info */}
                   <div style={{
+                    padding: '23px 15px 0 16px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 0,
+                  }}>
+                    <Link
+                      href={`/produkty/${product.slug}`}
+                      style={{
+                        margin: '0 0 5px 0',
+                        fontSize: '15.3px',
+                        lineHeight: '17px',
+                        fontWeight: 700,
+                        letterSpacing: '0.03em',
+                        textTransform: 'uppercase',
+                        fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
+                        color: '#000',
+                        textDecoration: 'none',
+                      }}
+                    >
+                      {product.name}
+                    </Link>
+
+                    <div style={{
+                      fontSize: '16.5px',
+                      lineHeight: '19px',
+                      margin: '0 0 10px 0',
+                      fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
+                      color: '#000'
+                    }}>
+                      {product.price} Kč
+                    </div>
+
+                    <div style={{
+                      fontSize: '16.5px',
+                      lineHeight: '23px',
+                      margin: 0,
+                      fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
+                      color: '#000',
+                    }}>
+                      Barva: {product.color || 'Černá'}
+                    </div>
+                    {isMadeToOrderProduct(product) && (
+                      <div style={{
+                        fontSize: '11px',
+                        lineHeight: '16px',
+                        marginTop: '4px',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.04em',
+                        fontWeight: 700,
+                        fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
+                        color: '#000',
+                      }}>
+                        NA OBJEDNÁVKU · Výroba do 14 dnů
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Actions Row */}
+                  <div style={{
+                    gridColumn: '1 / -1',
+                    alignSelf: 'end',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    padding: '23px 17px 15px 17px',
                     fontSize: '16.5px',
-                    lineHeight: '23px',
-                    margin: 0,
+                    lineHeight: '19px',
                     fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
                     color: '#000',
                   }}>
-                    Barva: {product.color || 'Černá'}
+                    <button
+                      onClick={() => handleMoveToCart(product)}
+                      disabled={addingToCart === product.id}
+                      style={{
+                        background: 'none',
+                        border: 0,
+                        padding: 0,
+                        font: 'inherit',
+                        color: '#000',
+                        textDecoration: 'underline',
+                        textUnderlineOffset: '2px',
+                        cursor: addingToCart === product.id ? 'not-allowed' : 'pointer',
+                        fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
+                        fontSize: '16.5px',
+                        lineHeight: '19px',
+                        opacity: addingToCart === product.id ? 0.6 : 1,
+                      }}
+                    >
+                      {addingToCart === product.id ? 'Přidávám...' : 'Přesunout do košíku'}
+                    </button>
+
+                    <button
+                      onClick={() => handleRemove(product.id)}
+                      style={{
+                        background: 'none',
+                        border: 0,
+                        padding: 0,
+                        font: 'inherit',
+                        color: '#000',
+                        textDecoration: 'underline',
+                        textUnderlineOffset: '2px',
+                        cursor: 'pointer',
+                        fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
+                        fontSize: '16.5px',
+                        lineHeight: '19px',
+                      }}
+                    >
+                      Smazat
+                    </button>
                   </div>
                 </div>
-
-                {/* Actions Row */}
-                <div style={{
-                  gridColumn: '1 / -1',
-                  alignSelf: 'end',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  padding: '23px 17px 15px 17px',
-                  fontSize: '16.5px',
-                  lineHeight: '19px',
-                  fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
-                  color: '#000',
-                }}>
-                  <button
-                    onClick={() => handleMoveToCart(product)}
-                    disabled={addingToCart === product.id}
-                    style={{
-                      background: 'none',
-                      border: 0,
-                      padding: 0,
-                      font: 'inherit',
-                      color: '#000',
-                      textDecoration: 'underline',
-                      textUnderlineOffset: '2px',
-                      cursor: addingToCart === product.id ? 'not-allowed' : 'pointer',
-                      fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
-                      fontSize: '16.5px',
-                      lineHeight: '19px',
-                      opacity: addingToCart === product.id ? 0.6 : 1,
-                    }}
-                  >
-                    {addingToCart === product.id ? 'Přidávám...' : 'Přesunout do košíku'}
-                  </button>
-
-                  <button
-                    onClick={() => handleRemove(product.id)}
-                    style={{
-                      background: 'none',
-                      border: 0,
-                      padding: 0,
-                      font: 'inherit',
-                      color: '#000',
-                      textDecoration: 'underline',
-                      textUnderlineOffset: '2px',
-                      cursor: 'pointer',
-                      fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
-                      fontSize: '16.5px',
-                      lineHeight: '19px',
-                    }}
-                  >
-                    Smazat
-                  </button>
-                </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         </div>
-      </div>
       </div>
 
       {/* White Footer */}

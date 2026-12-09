@@ -1,105 +1,164 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma, withRetry } from '@/lib/prisma';
 import { sendPaymentSuccessEmail } from '@/lib/email';
+import { fetchGopayPaymentStatus } from '@/lib/gopay';
 
 export const dynamic = 'force-dynamic';
 
-export async function POST(request: NextRequest) {
-  try {
-    const body = await request.json();
-    const { id: paymentId, state, order_number } = body;
+/**
+ * Process a GoPay HTTP notification securely.
+ * NEVER trusts client-provided state, order_number, or amount.
+ * Always queries GoPay's API for authoritative payment details.
+ */
+async function handleGopayNotification(rawPaymentId: string | null | undefined) {
+  const paymentId = rawPaymentId ? String(rawPaymentId).trim() : '';
+  if (!paymentId || !/^\d+$/.test(paymentId)) {
+    return NextResponse.json({ error: 'Valid numeric payment id is required' }, { status: 400 });
+  }
 
-    if (!order_number || !state) {
-      return NextResponse.json(
-        { error: 'Missing required fields' },
-        { status: 400 }
-      );
-    }
+  const gopayResult = await fetchGopayPaymentStatus(paymentId);
+  if (!gopayResult.ok) {
+    console.error(`[GOPAY-WEBHOOK] Rejected unverified paymentId=${paymentId}:`, gopayResult.status, gopayResult.error);
+    return NextResponse.json(
+      { error: 'Payment could not be verified with GoPay' },
+      { status: gopayResult.status === 404 ? 404 : 403 }
+    );
+  }
 
-    const order = await withRetry(() => prisma.order.findUnique({
-      where: { orderNumber: order_number },
-    }));
+  const paymentData = gopayResult.data;
+  const orderNumber = paymentData.order_number;
+  const gopayState = paymentData.state;
+  const gopayAmount = Number(paymentData.amount);
+  const gopayCurrency = paymentData.currency;
 
-    if (!order) {
-      return NextResponse.json(
-        { error: 'Order not found' },
-        { status: 404 }
-      );
-    }
+  if (!orderNumber || !gopayState) {
+    return NextResponse.json({ error: 'GoPay payment missing order_number or state' }, { status: 400 });
+  }
 
-    let newPaymentStatus = order.paymentStatus;
-    let newOrderStatus = order.status;
+  const order = await withRetry(() =>
+    prisma.order.findUnique({ where: { orderNumber } })
+  );
 
-    switch (state) {
-      case 'PAID':
-        newPaymentStatus = 'PAID';
+  if (!order) {
+    return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+  }
+
+  // If this order already has a bound GoPay paymentId, verify it matches
+  if (order.paymentId && String(order.paymentId) !== String(paymentData.id)) {
+    console.error(
+      `[GOPAY-WEBHOOK] paymentId mismatch for order ${orderNumber}: expected ${order.paymentId}, got ${paymentData.id}`
+    );
+    return NextResponse.json({ error: 'Payment ID mismatch' }, { status: 400 });
+  }
+
+  const expectedAmountHaleru = Math.round(Number(order.totalPrice) * 100);
+  if (gopayCurrency !== 'CZK' || Math.abs(gopayAmount - expectedAmountHaleru) > 100) {
+    console.error(
+      `[GOPAY-WEBHOOK] Amount/currency mismatch for order ${orderNumber}: expected ${expectedAmountHaleru} CZK, got ${gopayAmount} ${gopayCurrency}`
+    );
+    return NextResponse.json({ error: 'Payment amount or currency mismatch' }, { status: 400 });
+  }
+
+  const wasAlreadyPaid = order.paymentStatus === 'PAID';
+  let newPaymentStatus = order.paymentStatus;
+  let newOrderStatus = order.status;
+
+  switch (gopayState) {
+    case 'PAID':
+      newPaymentStatus = 'PAID';
+      if (order.status === 'PENDING') {
         newOrderStatus = 'PAID';
-        break;
-      case 'CANCELED':
-      case 'TIMEOUTED':
+      }
+      break;
+    case 'CANCELED':
+    case 'TIMEOUTED':
+      if (!wasAlreadyPaid) {
         newPaymentStatus = 'FAILED';
-        newOrderStatus = 'CANCELLED';
-        break;
-      case 'REFUNDED':
-        newPaymentStatus = 'REFUNDED';
-        break;
-    }
+        if (order.status === 'PENDING') {
+          newOrderStatus = 'CANCELLED';
+        }
+      }
+      break;
+    case 'REFUNDED':
+      newPaymentStatus = 'REFUNDED';
+      break;
+  }
 
-    await withRetry(() => prisma.order.update({
+  await withRetry(() =>
+    prisma.order.update({
       where: { id: order.id },
       data: {
         paymentStatus: newPaymentStatus,
         status: newOrderStatus,
-        paymentId: paymentId || order.paymentId,
-        gopayData: body,
+        paymentId: String(paymentData.id),
+        gopayData: paymentData as any,
         updatedAt: new Date(),
       },
-    }));
+    })
+  );
 
-    // Send payment success email when payment is confirmed
-    if (state === 'PAID') {
+  if (gopayState === 'PAID' && !wasAlreadyPaid) {
+    try {
+      const items = (order.items as any[]) || [];
+      await sendPaymentSuccessEmail({
+        orderNumber: order.orderNumber,
+        customerName: order.customerName,
+        customerEmail: order.customerEmail,
+        items: items.map((item: any) => ({
+          name: item.name,
+          size: item.size,
+          quantity: item.quantity,
+          price: item.price,
+          image: item.image,
+          slug: item.slug,
+        })),
+        totalPrice: Number(order.totalPrice),
+        shippingMethod: order.shippingMethod,
+        zasilkovnaName: order.zasilkovnaName || undefined,
+      });
       try {
-        const items = (order.items as any[]) || [];
-        await sendPaymentSuccessEmail({
-          orderNumber: order.orderNumber,
-          customerName: order.customerName,
-          customerEmail: order.customerEmail,
-          items: items.map((item: any) => ({
-            name: item.name,
-            size: item.size,
-            quantity: item.quantity,
-            price: item.price,
-            image: item.image,
-            slug: item.slug,
-          })),
-          totalPrice: Number(order.totalPrice),
-          shippingMethod: order.shippingMethod,
-          zasilkovnaName: order.zasilkovnaName || undefined,
-        });
-        try {
-          const { enrollInTrigger, cancelTriggerEnrollments } = await import('@/lib/journeys');
-          await cancelTriggerEnrollments('CART_ABANDONED', order.customerEmail);
-          await cancelTriggerEnrollments('ORDER_CREATED', order.customerEmail);
-          await enrollInTrigger('ORDER_PAID', order.customerEmail, {
+        const { enrollInTrigger, cancelTriggerEnrollments } = await import('@/lib/journeys');
+        await cancelTriggerEnrollments('CART_ABANDONED', order.customerEmail);
+        await cancelTriggerEnrollments('ORDER_CREATED', order.customerEmail);
+        await enrollInTrigger(
+          'ORDER_PAID',
+          order.customerEmail,
+          {
             orderNumber: order.orderNumber,
             items,
             totalPrice: Number(order.totalPrice),
-          }, order.customerName);
-        } catch (journeyError) {
-          console.error('Failed to enroll post-purchase journey:', journeyError);
-        }
-        console.log(`Payment success email sent for order ${order.orderNumber}`);
-      } catch (emailError) {
-        console.error('Failed to send payment success email:', emailError);
+          },
+          order.customerName
+        );
+      } catch (journeyError) {
+        console.error('Failed to enroll post-purchase journey:', journeyError);
       }
+    } catch (emailError) {
+      console.error('Failed to send payment success email:', emailError);
     }
+  }
 
-    return NextResponse.json({ success: true }, { status: 200 });
+  return NextResponse.json({ success: true, verifiedState: gopayState }, { status: 200 });
+}
+
+// GoPay HTTP notifications are sent as GET ?id=<paymentId>
+export async function GET(request: NextRequest) {
+  try {
+    const id = request.nextUrl.searchParams.get('id');
+    return await handleGopayNotification(id);
   } catch (error) {
-    console.error('GoPay webhook error:', error);
-    return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
-    );
+    console.error('GoPay webhook GET error:', error);
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const queryId = request.nextUrl.searchParams.get('id');
+    const body = await request.json().catch(() => ({}));
+    return await handleGopayNotification(queryId || body?.id);
+  } catch (error) {
+    console.error('GoPay webhook POST error:', error);
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

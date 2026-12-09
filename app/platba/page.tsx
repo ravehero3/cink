@@ -5,6 +5,12 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { CreditCard, Building2, Smartphone, Loader2, LucideIcon } from 'lucide-react';
 import { getPaymentMethods, PaymentMethod } from '@/lib/payment-methods';
 import AnimatedButton from '@/components/AnimatedButton';
+import {
+  analyzeCartComposition,
+  getMadeToOrderDeliveryEstimate,
+  isMadeToOrderProduct,
+  MADE_TO_ORDER_DEFAULTS,
+} from '@/lib/made-to-order';
 
 interface OrderItem {
   productId: string;
@@ -14,11 +20,13 @@ interface OrderItem {
   quantity: number;
   price: number;
   image: string;
+  isMadeToOrder?: boolean;
 }
 
 interface Order {
   id: string;
   orderNumber: string;
+  securityToken?: string;
   customerName: string;
   customerEmail: string;
   customerPhone: string;
@@ -96,11 +104,7 @@ function PlatbaPageContent() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           orderNumber: order.orderNumber,
-          amount: order.totalPrice,
-          customerName: order.customerName,
-          customerEmail: order.customerEmail,
-          customerPhone: order.customerPhone,
-          items: order.items,
+          securityToken: token || order.securityToken,
           paymentMethod: selectedPaymentMethod,
         }),
       });
@@ -138,7 +142,7 @@ function PlatbaPageContent() {
     // But since we want to be explicit:
     if (order.shippingMethod === 'ppl_address') return 99;
     if (order.shippingMethod === 'ppl_parcelshop') return 89;
-    return 79; // Zasilkovna default
+    return 89; // Zasilkovna default
   };
 
   const getDiscount = () => {
@@ -374,10 +378,22 @@ function PlatbaPageContent() {
                       fontSize: '12px',
                       fontWeight: 400,
                       color: '#000',
-                      marginBottom: '8px'
+                      marginBottom: '4px'
                     }}>
                       Množství: {item.quantity}
                     </p>
+                    {isMadeToOrderProduct(item) && (
+                      <p style={{
+                        fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        textTransform: 'uppercase',
+                        color: '#000',
+                        marginBottom: '6px'
+                      }}>
+                        Výroba na objednávku
+                      </p>
+                    )}
                     <p style={{
                       fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
                       fontSize: '14px',
@@ -392,6 +408,24 @@ function PlatbaPageContent() {
             </div>
 
             <div style={{ borderTop: '1px solid #000', paddingTop: '16px', marginBottom: '24px' }}>
+              {(() => {
+                const comp = analyzeCartComposition(order.items);
+                if (!comp.hasMadeToOrder) return null;
+                const est = getMadeToOrderDeliveryEstimate(undefined, order.createdAt ? new Date(order.createdAt) : new Date());
+                return (
+                  <div style={{ border: '1px solid #000', padding: '10px 12px', marginBottom: '12px', fontSize: '12px', lineHeight: '1.5' }}>
+                    <div style={{ fontWeight: 700, textTransform: 'uppercase', marginBottom: '2px' }}>
+                      Odhadované doručení: {est.formatted}
+                    </div>
+                    <div style={{ color: '#333' }}>
+                      {comp.isMixed
+                        ? `Objednávka obsahuje zboží vyráběné na objednávku i skladem – vše odešleme společně po dokončení výroby (do ${MADE_TO_ORDER_DEFAULTS.MADE_TO_ORDER_MAX_DAYS} dnů).`
+                        : `Zboží vyrábíme na objednávku, odeslání do ${MADE_TO_ORDER_DEFAULTS.MADE_TO_ORDER_MAX_DAYS} dnů.`}
+                      {est.isAfterChristmas ? ' Doručení po Vánocích.' : ''}
+                    </div>
+                  </div>
+                );
+              })()}
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
                 <span style={{
                   fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',

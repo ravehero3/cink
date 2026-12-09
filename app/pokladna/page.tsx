@@ -7,6 +7,12 @@ import { useSession, signIn } from 'next-auth/react';
 import { useCartStore, useCartHydration } from '@/lib/cart-store';
 import { calculateShippingCost, getAmountToFreeShipping } from '@/lib/shipping';
 import AnimatedButton from '@/components/AnimatedButton';
+import {
+  analyzeCartComposition,
+  getMadeToOrderDeliveryEstimate,
+  isMadeToOrderProduct,
+  MADE_TO_ORDER_DEFAULTS,
+} from '@/lib/made-to-order';
 
 export default function CheckoutPage() {
   const router = useRouter();
@@ -345,10 +351,10 @@ export default function CheckoutPage() {
 
   const openZasilkovnaWidget = () => {
     if (typeof window === 'undefined') return;
-    
+
     let retries = 0;
     const maxRetries = 20;
-    
+
     const openWidget = () => {
       if ((window as any).Packeta?.Widget?.pick) {
         try {
@@ -374,7 +380,7 @@ export default function CheckoutPage() {
         }
       }
     };
-    
+
     openWidget();
   };
 
@@ -457,7 +463,7 @@ export default function CheckoutPage() {
           }
         }
       `}</style>
-      
+
 
       {/* Main Layout */}
       <div className="checkout-grid" style={{
@@ -563,7 +569,7 @@ export default function CheckoutPage() {
                     }}>
                       {formData.newsletterSubscribed && (
                         <svg width="9" height="7" viewBox="0 0 9 7" fill="none" stroke="#fff" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M1 3.5L3.5 6L8 1"/>
+                          <path d="M1 3.5L3.5 6L8 1" />
                         </svg>
                       )}
                     </div>
@@ -651,7 +657,7 @@ export default function CheckoutPage() {
                     }}
                   >
                     <svg width="18" height="18" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
-                      <path fill="currentColor" d="M43.611,20.083H42V20H24v8h11.303c-1.649,4.657-6.08,8-11.303,8c-6.627,0-12-5.373-12-12c0-6.627,5.373-12,12-12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C12.955,4,4,12.955,4,24c0,11.045,8.955,20,20,20c11.045,0,20-8.955,20-20C44,22.659,43.862,21.35,43.611,20.083z"/>
+                      <path fill="currentColor" d="M43.611,20.083H42V20H24v8h11.303c-1.649,4.657-6.08,8-11.303,8c-6.627,0-12-5.373-12-12c0-6.627,5.373-12,12-12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C12.955,4,4,12.955,4,24c0,11.045,8.955,20,20,20c11.045,0,20-8.955,20-20C44,22.659,43.862,21.35,43.611,20.083z" />
                     </svg>
                     PŘIHLÁSIT SE PŘES GOOGLE
                   </button>
@@ -730,7 +736,7 @@ export default function CheckoutPage() {
                             height: '8px',
                             borderRadius: '50%',
                             background: '#000'
-                          }}/>
+                          }} />
                         )}
                       </div>
                       <div style={{ flex: 1 }}>
@@ -797,7 +803,7 @@ export default function CheckoutPage() {
                             height: '8px',
                             borderRadius: '50%',
                             background: '#000'
-                          }}/>
+                          }} />
                         )}
                       </div>
                       <div style={{ flex: 1 }}>
@@ -1033,7 +1039,7 @@ export default function CheckoutPage() {
                   }}>
                     <span>Kontakt</span>
                     <span style={{ textAlign: 'right' }}>
-                      {formData.name}<br/>{formData.prefix} {formData.phone}
+                      {formData.name}<br />{formData.prefix} {formData.phone}
                       <button
                         type="button"
                         onClick={() => goToStep(2)}
@@ -1112,7 +1118,7 @@ export default function CheckoutPage() {
                       }}>
                         {formData.termsAccepted && (
                           <svg width="10" height="8" viewBox="0 0 9 7" fill="none" stroke="#fff" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M1 3.5L3.5 6L8 1"/>
+                            <path d="M1 3.5L3.5 6L8 1" />
                           </svg>
                         )}
                       </div>
@@ -1168,7 +1174,7 @@ export default function CheckoutPage() {
 
         {/* Right Column - Order Summary */}
         <aside className="checkout-aside" style={{
-        width: '100%',
+          width: '100%',
           borderLeft: 'none',
           display: 'flex',
           flexDirection: 'column',
@@ -1231,12 +1237,37 @@ export default function CheckoutPage() {
                     {item.name}
                   </div>
                   <div>{item.size} × {item.quantity}</div>
+                  {isMadeToOrderProduct(item) && (
+                    <div style={{ fontSize: '10px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+                      Výroba na objednávku
+                    </div>
+                  )}
                   <div style={{ marginTop: '8px', fontWeight: 600 }}>
                     {(item.price * item.quantity).toLocaleString('cs-CZ')} Kč
                   </div>
                 </div>
               </div>
             ))}
+
+            {/* Made-to-Order Delivery Estimate & Mixed Cart Notice */}
+            {(() => {
+              const comp = analyzeCartComposition(items);
+              if (!comp.hasMadeToOrder) return null;
+              const est = getMadeToOrderDeliveryEstimate();
+              return (
+                <div style={{ padding: '14px 12px', borderBottom: '1px solid #000', background: '#fff', fontSize: '12px', lineHeight: '1.5' }}>
+                  <div style={{ fontWeight: 700, textTransform: 'uppercase', marginBottom: '4px', letterSpacing: '0.03em' }}>
+                    Výroba na objednávku · Doručení {est.formatted}
+                  </div>
+                  <p style={{ margin: 0, color: '#333' }}>
+                    {comp.isMixed
+                      ? `Váš košík obsahuje položky vyráběné na objednávku i skladem. Celou objednávku odešleme společně v jednom balíku po dokončení výroby (do ${MADE_TO_ORDER_DEFAULTS.MADE_TO_ORDER_MAX_DAYS} dnů).`
+                      : `Objednané zboží tiskneme až po přijetí objednávky. Odeslání do ${MADE_TO_ORDER_DEFAULTS.MADE_TO_ORDER_MAX_DAYS} dnů.`}
+                    {est.isAfterChristmas ? ' Doručení po Vánocích.' : ''}
+                  </p>
+                </div>
+              );
+            })()}
 
             {/* Promo Code */}
             <div style={{
@@ -1409,9 +1440,9 @@ export default function CheckoutPage() {
               }}>
                 BEZPEČNĚ PŘIJÍMÁME
               </p>
-              <img 
-                src="/payment-methods.jpg" 
-                alt="Payment Methods: Visa, Mastercard, GoPay, PayPal, Apple Pay" 
+              <img
+                src="/payment-methods.jpg"
+                alt="Payment Methods: Visa, Mastercard, GoPay, PayPal, Apple Pay"
                 style={{
                   height: '80px',
                   width: 'auto',
@@ -1446,9 +1477,9 @@ export default function CheckoutPage() {
               </p>
 
               {/* WhatsApp Button */}
-              <a 
-                href="https://wa.me/420775181107" 
-                target="_blank" 
+              <a
+                href="https://wa.me/420775181107"
+                target="_blank"
                 rel="noopener noreferrer"
                 style={{
                   display: 'inline-block',
@@ -1468,7 +1499,7 @@ export default function CheckoutPage() {
               </a>
 
               {/* Phone Button */}
-              <a 
+              <a
                 href="tel:+420775181107"
                 style={{
                   display: 'inline-block',
@@ -1495,7 +1526,11 @@ export default function CheckoutPage() {
               margin: 0
             }}>
               <li>Bezpečná platba</li>
-              <li>Rychlé doručení</li>
+              <li>
+                {analyzeCartComposition(items).hasMadeToOrder
+                  ? `Výroba na objednávku · odeslání do ${MADE_TO_ORDER_DEFAULTS.MADE_TO_ORDER_MAX_DAYS} dnů`
+                  : 'Rychlé doručení'}
+              </li>
             </ul>
           </div>
         </aside>
@@ -1525,7 +1560,7 @@ export default function CheckoutPage() {
       </footer>
 
       {/* PPL Modal */}
-      <div 
+      <div
         style={{
           position: 'fixed',
           inset: 0,
@@ -1538,7 +1573,7 @@ export default function CheckoutPage() {
           alignItems: 'flex-end'
         }}
       >
-        <div 
+        <div
           style={{
             position: 'fixed',
             top: 0,
@@ -1579,7 +1614,7 @@ export default function CheckoutPage() {
             }}>
               Vyberte výdejní místo PPL
             </h2>
-            <button 
+            <button
               onClick={() => setIsPplModalOpen(false)}
               style={{
                 background: 'none',
@@ -1602,13 +1637,13 @@ export default function CheckoutPage() {
               Zavřít
             </button>
           </div>
-          <div 
-            id="ppl-parcelshop-map" 
-            data-language="cs" 
+          <div
+            id="ppl-parcelshop-map"
+            data-language="cs"
             data-mode="default"
-            style={{ 
-              flex: 1, 
-              width: '100%', 
+            style={{
+              flex: 1,
+              width: '100%',
               height: '100%',
               overflow: 'auto',
               backgroundColor: '#f5f5f5',

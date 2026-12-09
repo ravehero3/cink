@@ -68,6 +68,7 @@ export default function NewProductPage() {
   );
   const [isPreorder, setIsPreorder] = useState(false);
   const [preorderDeadline, setPreorderDeadline] = useState('');
+  const [isMadeToOrder, setIsMadeToOrder] = useState(false);
   const [formData, setFormData] = useState({
     name: '',
     description: '',
@@ -119,8 +120,8 @@ export default function NewProductPage() {
           sizes: (isBag || isCD || isCap)
             ? { ONE_SIZE: sizes['ONE_SIZE'] || 0 }
             : isPoster
-            ? { [formData.posterSize]: sizes[formData.posterSize] || 0 }
-            : sizes,
+              ? { [formData.posterSize]: sizes[formData.posterSize] || 0 }
+              : sizes,
           productInfo: formData.productInfo || null,
           sizeFit: formData.sizeFit || null,
           shippingInfo: formData.shippingInfo || null,
@@ -130,8 +131,9 @@ export default function NewProductPage() {
           productType: formData.productType || null,
           posterSize: formData.posterSize || null,
           tubeInfo: formData.tubeInfo || null,
-          isPreorder,
-          preorderDeadline: isPreorder && preorderDeadline ? pragueLocalToISO(preorderDeadline) : null,
+          isPreorder: isMadeToOrder ? false : isPreorder,
+          preorderDeadline: !isMadeToOrder && isPreorder && preorderDeadline ? pragueLocalToISO(preorderDeadline) : null,
+          isMadeToOrder,
         }),
       });
       if (response.ok) {
@@ -155,7 +157,7 @@ export default function NewProductPage() {
   const isCD = formData.productType === 'CD';
   const isCap = formData.productType === 'KŠILTOVKA SNAPBACK';
   const showSizeSelection = !isBag && !isPoster && !isCD && !isCap;
-  
+
   const updateSize = (size: string, value: string) => setSizes({ ...sizes, [size]: parseInt(value) || 0 });
   const updateCDStock = (value: string) => setSizes({ ONE_SIZE: parseInt(value) || 0 });
   const totalStock = Object.values(sizes).reduce((sum, val) => sum + val, 0);
@@ -169,7 +171,7 @@ export default function NewProductPage() {
           href="/admin/produkty"
           className="flex items-center justify-center w-8 h-8 border border-black bg-white text-black hover:bg-black hover:text-white transition-colors"
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
         </Link>
         <div>
           <h1 className="admin-title">
@@ -272,11 +274,10 @@ export default function NewProductPage() {
                           setSizes(SIZES.reduce((acc, size) => ({ ...acc, [size]: 0 }), {}));
                         }
                       }}
-                      className={`px-3 py-1.5 text-xs uppercase font-medium tracking-wider border border-black transition-colors ${
-                        formData.productType === type
+                      className={`px-3 py-1.5 text-xs uppercase font-medium tracking-wider border border-black transition-colors ${formData.productType === type
                           ? 'bg-black text-white'
                           : 'bg-white text-black hover:bg-black hover:text-white'
-                      }`}
+                        }`}
                     >
                       {type}
                     </button>
@@ -482,13 +483,34 @@ export default function NewProductPage() {
                       </div>
                     ))}
                   </div>
-                  <div className={`text-xs uppercase tracking-wider font-medium p-2 border border-black ${
-                    totalStock === 0 ? 'bg-black text-white' : 'bg-white text-black'
-                  }`}>
+                  <div className={`text-xs uppercase tracking-wider font-medium p-2 border border-black ${totalStock === 0 ? 'bg-black text-white' : 'bg-white text-black'
+                    }`}>
                     {totalStock === 0 ? '[!] Produkt bude bez skladu' : `Celkem: ${totalStock} ks`}
                   </div>
                 </div>
               )}
+            </div>
+
+            {/* Made to order */}
+            <div className="bg-white border border-black p-5">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wider text-black">Výroba na objednávku</p>
+                  <p className="text-[10px] uppercase text-[#666666] mt-0.5">Produkt se tiskne a šije po objednání</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !isMadeToOrder;
+                    setIsMadeToOrder(next);
+                    if (next) setIsPreorder(false);
+                  }}
+                  className={`px-3 py-1.5 text-xs uppercase font-bold tracking-wider border border-black transition-colors ${isMadeToOrder ? 'bg-black text-white' : 'bg-white text-black'
+                    }`}
+                >
+                  {isMadeToOrder ? 'ANO' : 'NE'}
+                </button>
+              </div>
             </div>
 
             {/* Preorder */}
@@ -500,10 +522,13 @@ export default function NewProductPage() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setIsPreorder(!isPreorder)}
-                  className={`px-3 py-1.5 text-xs uppercase font-bold tracking-wider border border-black transition-colors ${
-                    isPreorder ? 'bg-black text-white' : 'bg-white text-black'
-                  }`}
+                  onClick={() => {
+                    const next = !isPreorder;
+                    setIsPreorder(next);
+                    if (next) setIsMadeToOrder(false);
+                  }}
+                  className={`px-3 py-1.5 text-xs uppercase font-bold tracking-wider border border-black transition-colors ${isPreorder ? 'bg-black text-white' : 'bg-white text-black'
+                    }`}
                 >
                   {isPreorder ? 'ANO' : 'NE'}
                 </button>
@@ -536,9 +561,8 @@ export default function NewProductPage() {
                 <button
                   type="button"
                   onClick={() => setFormData({ ...formData, isVisible: !formData.isVisible })}
-                  className={`px-3 py-1.5 text-xs uppercase font-bold tracking-wider border border-black transition-colors ${
-                    formData.isVisible ? 'bg-black text-white' : 'bg-white text-black'
-                  }`}
+                  className={`px-3 py-1.5 text-xs uppercase font-bold tracking-wider border border-black transition-colors ${formData.isVisible ? 'bg-black text-white' : 'bg-white text-black'
+                    }`}
                 >
                   {formData.isVisible ? 'ANO' : 'NE'}
                 </button>

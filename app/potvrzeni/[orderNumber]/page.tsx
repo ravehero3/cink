@@ -1,9 +1,14 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useParams } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
+import { useParams, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Titlebar from '@/components/Titlebar';
+import {
+  analyzeCartComposition,
+  getMadeToOrderDeliveryEstimate,
+  MADE_TO_ORDER_DEFAULTS,
+} from '@/lib/made-to-order';
 
 interface Order {
   id: string;
@@ -18,8 +23,10 @@ interface Order {
   createdAt: string;
 }
 
-export default function OrderConfirmationPage() {
+function OrderConfirmationContent() {
   const params = useParams();
+  const searchParams = useSearchParams();
+  const token = searchParams.get('token');
   const orderNumber = params.orderNumber as string;
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
@@ -28,7 +35,8 @@ export default function OrderConfirmationPage() {
   useEffect(() => {
     const fetchOrder = async () => {
       try {
-        const response = await fetch(`/api/orders/${orderNumber}`);
+        const tokenParam = token ? `?token=${encodeURIComponent(token)}` : '';
+        const response = await fetch(`/api/orders/${orderNumber}${tokenParam}`);
         if (!response.ok) {
           throw new Error('Objednávka nenalezena');
         }
@@ -112,6 +120,28 @@ export default function OrderConfirmationPage() {
             </div>
           </div>
 
+          {(() => {
+            const comp = analyzeCartComposition(order.items || []);
+            if (!comp.hasMadeToOrder) return null;
+            const est = getMadeToOrderDeliveryEstimate(
+              undefined,
+              order.createdAt ? new Date(order.createdAt) : new Date()
+            );
+            return (
+              <div className="border border-black p-4 mb-6 text-sm leading-relaxed">
+                <p className="font-bold uppercase mb-1">
+                  Výroba na objednávku · Odhadované doručení: {est.formatted}
+                </p>
+                <p>
+                  {comp.isMixed
+                    ? `Vaše objednávka obsahuje kousky na objednávku i skladem. Celou zásilku odešleme společně v jednom balíku po dokončení výroby (do ${MADE_TO_ORDER_DEFAULTS.MADE_TO_ORDER_MAX_DAYS} dnů).`
+                    : `Vaše objednávka se vyrábí na zakázku. Odeslání do ${MADE_TO_ORDER_DEFAULTS.MADE_TO_ORDER_MAX_DAYS} dnů.`}
+                  {est.isAfterChristmas ? ' Doručení po Vánocích.' : ''}
+                </p>
+              </div>
+            );
+          })()}
+
           {isPending && (
             <div className="bg-yellow-50 border border-black p-4 mb-6 text-center">
               <p className="text-body font-bold mb-2">Platba nebyla dokončena</p>
@@ -165,5 +195,13 @@ export default function OrderConfirmationPage() {
         </div>
       </div>
     </>
+  );
+}
+
+export default function OrderConfirmationPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen flex items-center justify-center"><p className="text-body">Načítám objednávku...</p></div>}>
+      <OrderConfirmationContent />
+    </Suspense>
   );
 }
