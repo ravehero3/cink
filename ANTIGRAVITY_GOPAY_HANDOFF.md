@@ -11,12 +11,22 @@ logs, screenshots, or chat.
 - Working branch: `ravehero3-fix-gopay-payment-abuse`.
 - The payment-abuse fix and this handoff are on the feature branch. Preserve
   the branch; do not reset, discard, rebase destructively, or overwrite it.
+- The changes are committed and pushed. The GoPay PR is open against `main`;
+  it has not been merged or deployed.
 - The feature branch is separate from `main`; its changes are not live on the
   production VPS unless reviewed, merged to `main`, and deployed successfully.
 - The code and deployment have not been tested against the live VPS. No live
   secrets were changed and no deployment was performed.
 - The focused payment-attempt tests pass and `npx tsc --noEmit --pretty false`
   passes after a review-driven follow-up fix. `git diff --check` passes.
+- `npx next build` passes with build-only dummy environment variables. Static
+  generation logs database-unavailable warnings because this environment has
+  no database connection; no database was accessed or changed.
+- The GitHub Vercel Preview check still fails. The owner reported that the same
+  check fails on recent `main` commits too. Vercel deployment logs were not
+  accessible from this environment, so the exact remote failure is unknown.
+  A Prisma `db push` against an unavailable Vercel database is a hypothesis,
+  not a confirmed diagnosis.
 - A two-page GoPay incident-response PDF was available in that environment.
   Its contents were not copied into the repository or chat. Consult it locally
   if needed, and keep any credential values private.
@@ -77,10 +87,11 @@ Added files:
 
    The focused test command currently has 5 passing tests, and the TypeScript
    check passes. Run the exact checks again after any further edits.
-4. Review the final diff, including webhook and admin reconciliation paths.
-   Commit the intended files on the existing feature branch, then push and open
-   a PR to `main` (or use the repository's normal review process). Do not push
-   unreviewed payment code directly to `main`.
+4. The intended changes are already committed and pushed on the feature branch
+   and a PR to `main` is open. Review the current PR head, all changed files,
+   check results, and any comments. Do not duplicate the work, push directly
+   to `main`, merge, or deploy until the owner has reviewed the preview-check
+   failure and authorized those actions.
 5. The deployment workflow is `.github/workflows/main.yml`. It runs on pushes
    to `main` (and manual dispatch), SSHes to the Oracle VPS, fetches/resets the
    server checkout to `origin/main`, builds the `cink` Compose service, and
