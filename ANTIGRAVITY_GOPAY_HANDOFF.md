@@ -175,3 +175,65 @@ deployment steps, and:
 
 If a safe connection is not available, guide the user to perform these steps
 locally instead; do not ask them to transfer credentials into the IDE.
+
+## Antigravity IDE handoff
+
+The user is on a different Mac from the Cink coding workspace. The feature
+branch and this handoff are on GitHub so the IDE can read them from its own
+checkout. The user says Antigravity already has a configured safe route to the
+Oracle VPS. Do not request private-key contents or GoPay values in chat.
+
+Paste this task into Antigravity:
+
+> Work on `ravehero3/cink` and `ravehero3/swag`. Read
+> `ANTIGRAVITY_GOPAY_HANDOFF.md` from the Cink feature branch
+> `ravehero3-fix-gopay-payment-abuse` and check its open PR before making
+> changes. The Cink GoPay payment-abuse fix is implemented; its focused tests
+> and TypeScript check passed, but the latest Vercel preview check failed and
+> must be diagnosed before the PR is considered merge-ready. Do not deploy the
+> feature branch directly.
+>
+> A separate focused review of Swag found: (1) an unauthenticated order-notify
+> route can mark an order paid using an unrelated GoPay payment ID without
+> checking provider order number, amount, currency, or the stored payment ID;
+> (2) payment/retry routes can create concurrent payments and retry clears the
+> old payment ID without verifying terminal provider status; and (3) the retry
+> route lacks authentication/ownership checks. A separate Swag fix branch/PR
+> is being prepared; check GitHub for its latest state before duplicating or
+> overwriting work. Swag deploys automatically when changes reach `main`, so
+> do not merge or deploy without final checks.
+>
+> First, verify both PRs, CI, changed files, and repository state. Then use the
+> configured SSH agent/key for read-only inspection of the Oracle VPS:
+> determine which Compose project/config and runtime env file serve
+> `ufosport.cz` (Cink) and `voodoo808.com` (Swag); report service names,
+> deployment workflow status, env-file paths, and whether required GoPay
+> variables are present, without printing their values. Do not run
+> `docker compose config`, `docker inspect` environment output, `env`, or
+> commands that echo secrets. Never paste secrets into chat, prompts, files,
+> command arguments, or logs.
+>
+> Confirm from the owner/GoPay source whether the new credentials apply to
+> Cink, Swag, or both; do not assume the merchant IDs/account or callback
+> registrations are interchangeable. Cink expects `GOPAY_GOID`,
+> `GOPAY_CLIENT_ID`, `GOPAY_CLIENT_SECRET`, and `GOPAY_ENVIRONMENT=production`.
+> Swag's code reads `GOPAY_GOID`, `GOPAY_CLIENT_ID`, `GOPAY_CLIENT_SECRET`,
+> and `GOPAY_SANDBOX=false` in production. Review each site's configured
+> callbacks and production/sandbox mode.
+>
+> Do not edit the live env files, change GoPay credentials, merge PRs, trigger a
+> deployment, or create a live charge until you have reported the read-only
+> findings and the owner explicitly approves the exact production change. Once
+> approved, preserve a permission-restricted backup, change only the approved
+> GoPay variables in the actual runtime env file and ensure each Compose
+> service passes them into its container. Confirm only `SET`/`MISSING` for
+> variable presence, never values. Deploy reviewed code through the intended
+> workflow from `main`, one site at a time; verify container/health status and
+> workflow success. Do not prune volumes or touch database contents. A live
+> payment smoke test requires separate explicit approval.
+>
+> Also note the Cink production dependency audit reported 24 advisories
+> (`3 critical`, `17 high`, `4 moderate`); do not run broad or breaking
+> dependency upgrades as part of GoPay deployment. Inventory and remediate
+> those in a separately reviewed dependency-security change after checking
+> exact advisories and compatibility.
