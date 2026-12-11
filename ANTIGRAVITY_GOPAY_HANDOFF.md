@@ -27,6 +27,21 @@ logs, screenshots, or chat.
   accessible from this environment, so the exact remote failure is unknown.
   A Prisma `db push` against an unavailable Vercel database is a hypothesis,
   not a confirmed diagnosis.
+- The owner relayed a read-only VPS inspection performed by Antigravity:
+  Compose is `/home/ubuntu/apps/docker-compose.yml`; Cink uses
+  `/home/ubuntu/apps/.env.cink` and `apps-cink-1`; Swag uses
+  `/home/ubuntu/apps/.env.swag` and `apps-swag-1`. Both containers reported
+  their GoPay client credentials as `SET`, but this does not establish whether
+  the values are newly issued credentials. Cink's production GoPay mode was
+  set. Swag had `NODE_ENV=production` but lacked `GOPAY_SANDBOX`, so its current
+  code selects GoPay production mode. Neither site's live settings have been
+  changed by this work.
+- The same VPS report said both sites were healthy at inspection time, and
+  Cink's most recent `main` deployment had succeeded. This is a point-in-time
+  report, not a current health guarantee.
+- `npm audit --omit=dev` reported 24 production dependency advisories in Cink
+  (3 critical, 17 high, 4 moderate). Do not apply a blanket/force upgrade;
+  triage and fix them in a separate reviewed change.
 - A two-page GoPay incident-response PDF was available in that environment.
   Its contents were not copied into the repository or chat. Consult it locally
   if needed, and keep any credential values private.
