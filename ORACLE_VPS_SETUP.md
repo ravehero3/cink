@@ -42,10 +42,10 @@ Your SSH key (`ssh-key-2026-06-16.key`) should:
 Run this command to update your database schema:
 
 ```bash
-npm run build
-# or
-npx prisma db push
+npm run db:push
 ```
+
+The production Docker container applies schema changes at startup. `npm run build` only generates the Prisma client and builds the application; it does not modify the database.
 
 New columns added to the `Media` table:
 - `isProtected` (Boolean) - Prevents deletion of protected videos
