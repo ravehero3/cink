@@ -15,9 +15,8 @@ logs, screenshots, or chat.
   production VPS unless reviewed, merged to `main`, and deployed successfully.
 - The code and deployment have not been tested against the live VPS. No live
   secrets were changed and no deployment was performed.
-- `git diff --check` passed.
-- Focused tests and TypeScript validation were not run because Node.js/npm/npx
-  were unavailable in the authoring environment.
+- The focused payment-attempt tests pass and `npx tsc --noEmit --pretty false`
+  passes after a review-driven follow-up fix. `git diff --check` passes.
 - A two-page GoPay incident-response PDF was available in that environment.
   Its contents were not copied into the repository or chat. Consult it locally
   if needed, and keep any credential values private.
@@ -32,8 +31,13 @@ existing GoPay payment before reuse or replacement:
 - Permit a replacement only after GoPay reports `CANCELED` or `TIMEOUTED`.
 - Treat `PAID`, unknown states, verification failures, and ambiguous provider
   outcomes as unsafe to retry.
-- Keep the claim when a POST may have succeeded but its result is uncertain, to
-  prevent a second active payment from being created.
+- Keep a submitted claim when a POST may have succeeded but its result is
+  uncertain, to prevent a second active payment from being created. Unsubmitted
+  reservation claims are recoverable after two minutes; submitted claims are
+  only cleared when the payment is safely reconciled.
+- Provider network requests run outside database transactions. A verified
+  `PAID` status also updates the order and triggers the established payment
+  success side effects.
 
 Webhook and admin payment reconciliation were guarded against updates based on
 stale payment IDs. The GoPay status helper accepts a previously obtained access
@@ -55,6 +59,7 @@ Added files:
 - `lib/gopay-payment-attempt.ts`
 - `tests/gopay-payment-attempt.test.ts`
 - `ANTIGRAVITY_GOPAY_HANDOFF.md` (this handoff)
+- `lib/gopay-payment-success.ts`
 
 ## Code verification and delivery
 
@@ -70,8 +75,8 @@ Added files:
    git diff --check
    ```
 
-   Fix issues caused by this change before delivery. Record the actual test
-   results; do not claim tests passed if they were not run.
+   The focused test command currently has 5 passing tests, and the TypeScript
+   check passes. Run the exact checks again after any further edits.
 4. Review the final diff, including webhook and admin reconciliation paths.
    Commit the intended files on the existing feature branch, then push and open
    a PR to `main` (or use the repository's normal review process). Do not push

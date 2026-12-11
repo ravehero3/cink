@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma, withRetry } from '@/lib/prisma';
-import { sendPaymentSuccessEmail } from '@/lib/email';
 import { fetchGopayPaymentStatus } from '@/lib/gopay';
+import { sendGopayPaymentSuccessEffects } from '@/lib/gopay-payment-success';
+import {
+  paymentCreationClaimCoversPayment,
+  paymentCreationClaimMatchesPreviousPayment,
+  readPaymentCreationClaim,
+} from '@/lib/gopay-payment-attempt';
 
 export const dynamic = 'force-dynamic';
 
@@ -43,8 +48,12 @@ async function handleGopayNotification(rawPaymentId: string | null | undefined) 
     return NextResponse.json({ error: 'Order not found' }, { status: 404 });
   }
 
-  // If this order already has a bound GoPay paymentId, verify it matches
-  if (order.paymentId && String(order.paymentId) !== String(paymentData.id)) {
+  const orderClaim = readPaymentCreationClaim(order.gopayData);
+  if (
+    order.paymentId &&
+    String(order.paymentId) !== String(paymentData.id) &&
+    !paymentCreationClaimCoversPayment(orderClaim, String(paymentData.id))
+  ) {
     console.error(
       `[GOPAY-WEBHOOK] paymentId mismatch for order ${orderNumber}: expected ${order.paymentId}, got ${paymentData.id}`
     );
@@ -67,9 +76,11 @@ async function handleGopayNotification(rawPaymentId: string | null | undefined) 
         return { kind: 'missing' as const };
       }
 
+      const currentClaim = readPaymentCreationClaim(currentOrder.gopayData);
       if (
         currentOrder.paymentId &&
-        String(currentOrder.paymentId) !== String(paymentData.id)
+        String(currentOrder.paymentId) !== String(paymentData.id) &&
+        !paymentCreationClaimCoversPayment(currentClaim, String(paymentData.id))
       ) {
         return { kind: 'payment_mismatch' as const };
       }
@@ -113,7 +124,11 @@ async function handleGopayNotification(rawPaymentId: string | null | undefined) 
           paymentStatus: newPaymentStatus,
           status: newOrderStatus,
           paymentId: String(paymentData.id),
-          gopayData: paymentData as any,
+          gopayData:
+            currentClaim &&
+            paymentCreationClaimMatchesPreviousPayment(currentClaim, String(paymentData.id))
+            ? currentOrder.gopayData as any
+            : paymentData as any,
           updatedAt: new Date(),
         },
       });
@@ -136,44 +151,7 @@ async function handleGopayNotification(rawPaymentId: string | null | undefined) 
   const wasAlreadyPaid = updateResult.wasAlreadyPaid;
 
   if (gopayState === 'PAID' && !wasAlreadyPaid) {
-    try {
-      const items = (currentOrder.items as any[]) || [];
-      await sendPaymentSuccessEmail({
-        orderNumber: currentOrder.orderNumber,
-        customerName: currentOrder.customerName,
-        customerEmail: currentOrder.customerEmail,
-        items: items.map((item: any) => ({
-          name: item.name,
-          size: item.size,
-          quantity: item.quantity,
-          price: item.price,
-          image: item.image,
-          slug: item.slug,
-        })),
-        totalPrice: Number(currentOrder.totalPrice),
-        shippingMethod: currentOrder.shippingMethod,
-        zasilkovnaName: currentOrder.zasilkovnaName || undefined,
-      });
-      try {
-        const { enrollInTrigger, cancelTriggerEnrollments } = await import('@/lib/journeys');
-        await cancelTriggerEnrollments('CART_ABANDONED', currentOrder.customerEmail);
-        await cancelTriggerEnrollments('ORDER_CREATED', currentOrder.customerEmail);
-        await enrollInTrigger(
-          'ORDER_PAID',
-          currentOrder.customerEmail,
-          {
-            orderNumber: currentOrder.orderNumber,
-            items,
-            totalPrice: Number(currentOrder.totalPrice),
-          },
-          currentOrder.customerName
-        );
-      } catch (journeyError) {
-        console.error('Failed to enroll post-purchase journey:', journeyError);
-      }
-    } catch (emailError) {
-      console.error('Failed to send payment success email:', emailError);
-    }
+    await sendGopayPaymentSuccessEffects(currentOrder);
   }
 
   return NextResponse.json({ success: true, verifiedState: gopayState }, { status: 200 });
