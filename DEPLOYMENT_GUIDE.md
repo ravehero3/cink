@@ -28,7 +28,7 @@ After importing, go to your project settings and add these environment variables
 |----------|-------|
 | `GOOGLE_CLIENT_ID` | From Google Cloud Console |
 | `GOOGLE_CLIENT_SECRET` | From Google Cloud Console |
-| `GOPAY_GO_ID` | From your GoPay account |
+| `GOPAY_GOID` | From your GoPay account |
 | `GOPAY_CLIENT_ID` | From your GoPay account |
 | `GOPAY_CLIENT_SECRET` | From your GoPay account |
 | `GOPAY_ENVIRONMENT` | `test` or `production` |

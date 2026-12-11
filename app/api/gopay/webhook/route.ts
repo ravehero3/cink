@@ -59,51 +59,89 @@ async function handleGopayNotification(rawPaymentId: string | null | undefined) 
     return NextResponse.json({ error: 'Payment amount or currency mismatch' }, { status: 400 });
   }
 
-  const wasAlreadyPaid = order.paymentStatus === 'PAID';
-  let newPaymentStatus = order.paymentStatus;
-  let newOrderStatus = order.status;
-
-  switch (gopayState) {
-    case 'PAID':
-      newPaymentStatus = 'PAID';
-      if (order.status === 'PENDING') {
-        newOrderStatus = 'PAID';
+  const updateResult = await withRetry(() =>
+    prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${order.id} FOR UPDATE`;
+      const currentOrder = await tx.order.findUnique({ where: { id: order.id } });
+      if (!currentOrder) {
+        return { kind: 'missing' as const };
       }
-      break;
-    case 'CANCELED':
-    case 'TIMEOUTED':
-      if (!wasAlreadyPaid) {
-        newPaymentStatus = 'FAILED';
-        if (order.status === 'PENDING') {
-          newOrderStatus = 'CANCELLED';
-        }
-      }
-      break;
-    case 'REFUNDED':
-      newPaymentStatus = 'REFUNDED';
-      break;
-  }
 
-  await withRetry(() =>
-    prisma.order.update({
-      where: { id: order.id },
-      data: {
-        paymentStatus: newPaymentStatus,
-        status: newOrderStatus,
-        paymentId: String(paymentData.id),
-        gopayData: paymentData as any,
-        updatedAt: new Date(),
-      },
+      if (
+        currentOrder.paymentId &&
+        String(currentOrder.paymentId) !== String(paymentData.id)
+      ) {
+        return { kind: 'payment_mismatch' as const };
+      }
+
+      const currentExpectedAmountHaleru = Math.round(Number(currentOrder.totalPrice) * 100);
+      if (
+        gopayCurrency !== 'CZK' ||
+        Math.abs(gopayAmount - currentExpectedAmountHaleru) > 100
+      ) {
+        return { kind: 'amount_mismatch' as const };
+      }
+
+      const wasAlreadyPaid = currentOrder.paymentStatus === 'PAID';
+      let newPaymentStatus = currentOrder.paymentStatus;
+      let newOrderStatus = currentOrder.status;
+
+      switch (gopayState) {
+        case 'PAID':
+          newPaymentStatus = 'PAID';
+          if (currentOrder.status === 'PENDING') {
+            newOrderStatus = 'PAID';
+          }
+          break;
+        case 'CANCELED':
+        case 'TIMEOUTED':
+          if (!wasAlreadyPaid) {
+            newPaymentStatus = 'FAILED';
+            if (currentOrder.status === 'PENDING') {
+              newOrderStatus = 'CANCELLED';
+            }
+          }
+          break;
+        case 'REFUNDED':
+          newPaymentStatus = 'REFUNDED';
+          break;
+      }
+
+      await tx.order.update({
+        where: { id: currentOrder.id },
+        data: {
+          paymentStatus: newPaymentStatus,
+          status: newOrderStatus,
+          paymentId: String(paymentData.id),
+          gopayData: paymentData as any,
+          updatedAt: new Date(),
+        },
+      });
+
+      return { kind: 'updated' as const, order: currentOrder, wasAlreadyPaid };
     })
   );
 
+  if (updateResult.kind === 'missing') {
+    return NextResponse.json({ error: 'Order not found' }, { status: 404 });
+  }
+  if (updateResult.kind === 'payment_mismatch') {
+    return NextResponse.json({ error: 'Payment ID mismatch' }, { status: 400 });
+  }
+  if (updateResult.kind === 'amount_mismatch') {
+    return NextResponse.json({ error: 'Payment amount or currency mismatch' }, { status: 400 });
+  }
+
+  const currentOrder = updateResult.order;
+  const wasAlreadyPaid = updateResult.wasAlreadyPaid;
+
   if (gopayState === 'PAID' && !wasAlreadyPaid) {
     try {
-      const items = (order.items as any[]) || [];
+      const items = (currentOrder.items as any[]) || [];
       await sendPaymentSuccessEmail({
-        orderNumber: order.orderNumber,
-        customerName: order.customerName,
-        customerEmail: order.customerEmail,
+        orderNumber: currentOrder.orderNumber,
+        customerName: currentOrder.customerName,
+        customerEmail: currentOrder.customerEmail,
         items: items.map((item: any) => ({
           name: item.name,
           size: item.size,
@@ -112,23 +150,23 @@ async function handleGopayNotification(rawPaymentId: string | null | undefined) 
           image: item.image,
           slug: item.slug,
         })),
-        totalPrice: Number(order.totalPrice),
-        shippingMethod: order.shippingMethod,
-        zasilkovnaName: order.zasilkovnaName || undefined,
+        totalPrice: Number(currentOrder.totalPrice),
+        shippingMethod: currentOrder.shippingMethod,
+        zasilkovnaName: currentOrder.zasilkovnaName || undefined,
       });
       try {
         const { enrollInTrigger, cancelTriggerEnrollments } = await import('@/lib/journeys');
-        await cancelTriggerEnrollments('CART_ABANDONED', order.customerEmail);
-        await cancelTriggerEnrollments('ORDER_CREATED', order.customerEmail);
+        await cancelTriggerEnrollments('CART_ABANDONED', currentOrder.customerEmail);
+        await cancelTriggerEnrollments('ORDER_CREATED', currentOrder.customerEmail);
         await enrollInTrigger(
           'ORDER_PAID',
-          order.customerEmail,
+          currentOrder.customerEmail,
           {
-            orderNumber: order.orderNumber,
+            orderNumber: currentOrder.orderNumber,
             items,
-            totalPrice: Number(order.totalPrice),
+            totalPrice: Number(currentOrder.totalPrice),
           },
-          order.customerName
+          currentOrder.customerName
         );
       } catch (journeyError) {
         console.error('Failed to enroll post-purchase journey:', journeyError);

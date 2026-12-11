@@ -49,14 +49,16 @@ export interface GopayPaymentStatus {
   amount: number;
   currency: string;
   order_number?: string;
+  gw_url?: string;
   [key: string]: unknown;
 }
 
 export async function fetchGopayPaymentStatus(
-  paymentId: string
+  paymentId: string,
+  providedAccessToken?: string
 ): Promise<{ ok: true; data: GopayPaymentStatus } | { ok: false; status: number; error: string }> {
   const gopayBaseUrl = getGopayBaseUrl();
-  const accessToken = await getGopayAccessToken(gopayBaseUrl);
+  const accessToken = providedAccessToken ?? await getGopayAccessToken(gopayBaseUrl);
   if (!accessToken) {
     return { ok: false, status: 500, error: 'Failed to authenticate with GoPay' };
   }
@@ -69,6 +71,7 @@ export async function fetchGopayPaymentStatus(
         'Content-Type': 'application/json',
       },
       cache: 'no-store',
+      signal: AbortSignal.timeout(15_000),
     });
 
     if (!res.ok) {
