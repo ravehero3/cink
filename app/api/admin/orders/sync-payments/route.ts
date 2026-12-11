@@ -106,16 +106,22 @@ export async function POST(request: NextRequest) {
             break;
         }
 
-        const changed = newPaymentStatus !== order.paymentStatus || newOrderStatus !== order.status;
+        const statusChanged = newPaymentStatus !== order.paymentStatus || newOrderStatus !== order.status;
+        let changed = false;
 
-        if (changed) {
-          await prisma.order.update({
-            where: { id: order.id },
+        if (statusChanged) {
+          const updateResult = await prisma.order.updateMany({
+            where: { id: order.id, paymentId: order.paymentId },
             data: { paymentStatus: newPaymentStatus, status: newOrderStatus, gopayData: paymentData, updatedAt: new Date() },
           });
+          changed = updateResult.count > 0;
+          if (!changed) {
+            newPaymentStatus = order.paymentStatus;
+            newOrderStatus = order.status;
+          }
 
           // If newly PAID, trigger journey enrollment
-          if (gopayState === 'PAID' && order.paymentStatus !== 'PAID') {
+          if (changed && gopayState === 'PAID' && order.paymentStatus !== 'PAID') {
             try {
               const { enrollInTrigger, cancelTriggerEnrollments } = await import('@/lib/journeys');
               const fullOrder = await prisma.order.findUnique({ where: { id: order.id } });

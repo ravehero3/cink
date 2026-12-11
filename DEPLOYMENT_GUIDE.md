@@ -28,7 +28,7 @@ After importing, go to your project settings and add these environment variables
 |----------|-------|
 | `GOOGLE_CLIENT_ID` | From Google Cloud Console |
 | `GOOGLE_CLIENT_SECRET` | From Google Cloud Console |
-| `GOPAY_GO_ID` | From your GoPay account |
+| `GOPAY_GOID` | From your GoPay account |
 | `GOPAY_CLIENT_ID` | From your GoPay account |
 | `GOPAY_CLIENT_SECRET` | From your GoPay account |
 | `GOPAY_ENVIRONMENT` | `test` or `production` |
@@ -56,8 +56,8 @@ After adding all environment variables:
 ## ✨ Important Notes:
 
 - **Never commit `.env` files to GitHub** - Vercel variables are secret and secure
-- **Database migrations** are handled by Prisma automatically on first deploy
-- **First deployment may take 5-10 minutes** - Prisma needs to set up the database schema
+- **Database schema changes** are not applied by the build. Run `npm run db:push` against the intended database before deploying schema changes.
+- The Oracle VPS Docker container applies Prisma schema changes at startup; Vercel builds do not change the database.
 - **Check deployment logs** if there are issues: Deployments → Click latest → View logs
 
 ## 🚀 Next Steps:

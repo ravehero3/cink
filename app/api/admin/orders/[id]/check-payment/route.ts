@@ -123,8 +123,8 @@ export async function POST(
         break;
     }
 
-    const updatedOrder = await prisma.order.update({
-      where: { id: params.id },
+    const updateResult = await prisma.order.updateMany({
+      where: { id: params.id, paymentId: order.paymentId },
       data: {
         paymentStatus: newPaymentStatus,
         status: newOrderStatus,
@@ -132,6 +132,15 @@ export async function POST(
         updatedAt: new Date(),
       },
     });
+
+    if (updateResult.count === 0) {
+      return NextResponse.json(
+        { error: 'Stav platby se mezitím změnil. Obnovte stránku a zkuste to znovu.' },
+        { status: 409 }
+      );
+    }
+
+    const updatedOrder = await prisma.order.findUniqueOrThrow({ where: { id: params.id } });
 
     return NextResponse.json({
       success: true,
