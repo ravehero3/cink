@@ -6,6 +6,7 @@ import { createPacketaClient, PacketaAPIError } from '@/lib/packeta-api';
 import { sendOrderConfirmationEmail, sendAdminOrderNotificationEmail } from '@/lib/email';
 import { validatePromoCode } from '@/lib/promo';
 import { calculateShippingCost } from '@/lib/shipping';
+import { checkRateLimit, getClientIp, rateLimitResponse } from '@/lib/rate-limit';
 
 function generateErrorId(): string {
   return `ORD-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
@@ -48,6 +49,15 @@ async function generateOrderNumber(): Promise<string> {
 }
 
 export async function POST(request: NextRequest) {
+  const ip = getClientIp(request);
+  const ipLimit = checkRateLimit(`order-create:ip:${ip}`, 10, 10 * 60 * 1000);
+  if (!ipLimit.allowed) {
+    return rateLimitResponse(
+      'Příliš mnoho pokusů o vytvoření objednávky. Zkuste to prosím za chvíli.',
+      ipLimit.retryAfterSeconds
+    );
+  }
+
   const errorId = generateErrorId();
   
   try {

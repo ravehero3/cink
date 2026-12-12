@@ -19,6 +19,7 @@ import {
   getGopayBaseUrl,
 } from '@/lib/gopay';
 import type { GopayPaymentStatus } from '@/lib/gopay';
+import { checkRateLimit, getClientIp, rateLimitResponse } from '@/lib/rate-limit';
 
 function generateErrorId(): string {
   return `PAY-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
@@ -35,6 +36,15 @@ function logInfo(message: string, data?: any): void {
 }
 
 export async function POST(request: NextRequest) {
+  const ip = getClientIp(request);
+  const ipLimit = checkRateLimit(`gopay-create:ip:${ip}`, 15, 5 * 60 * 1000);
+  if (!ipLimit.allowed) {
+    return rateLimitResponse(
+      'Příliš mnoho požadavků na platbu. Zkuste to prosím za chvíli.',
+      ipLimit.retryAfterSeconds
+    );
+  }
+
   const errorId = generateErrorId();
   let providerRequestSubmitted = false;
 
@@ -53,6 +63,14 @@ export async function POST(request: NextRequest) {
 
     if (!orderNumber || typeof orderNumber !== 'string') {
       return NextResponse.json({ error: 'Chybí číslo objednávky', errorId }, { status: 400 });
+    }
+
+    const orderLimit = checkRateLimit(`gopay-create:order:${orderNumber}`, 8, 5 * 60 * 1000);
+    if (!orderLimit.allowed) {
+      return rateLimitResponse(
+        'Příliš mnoho pokusů o spuštění platby pro tuto objednávku. Zkuste to prosím za chvíli.',
+        orderLimit.retryAfterSeconds
+      );
     }
 
     const order = await withRetry(() =>

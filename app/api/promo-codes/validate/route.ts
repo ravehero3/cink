@@ -1,7 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { validatePromoCode } from '@/lib/promo';
+import { checkRateLimit, getClientIp, rateLimitResponse } from '@/lib/rate-limit';
 
 export async function POST(request: NextRequest) {
+  const ip = getClientIp(request);
+  const ipLimit = checkRateLimit(`promo-validate:ip:${ip}`, 25, 10 * 60 * 1000);
+  if (!ipLimit.allowed) {
+    return rateLimitResponse(
+      'Příliš mnoho pokusů o ověření kódu. Zkuste to prosím za chvíli.',
+      ipLimit.retryAfterSeconds
+    );
+  }
+
   // Global switch to disable all discounts
   if (process.env.DISCOUNTS_ENABLED !== 'true') {
     return NextResponse.json({ valid: false, reason: 'Discounts are disabled' }, { status: 200 });

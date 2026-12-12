@@ -1,10 +1,20 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import bcrypt from 'bcryptjs';
+import { checkRateLimit, getClientIp, rateLimitResponse } from '@/lib/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
+  const ip = getClientIp(request);
+  const ipLimit = checkRateLimit(`auth-register:ip:${ip}`, 8, 15 * 60 * 1000);
+  if (!ipLimit.allowed) {
+    return rateLimitResponse(
+      'Příliš mnoho pokusů o registraci. Zkuste to prosím za chvíli.',
+      ipLimit.retryAfterSeconds
+    );
+  }
+
   try {
     let body;
     try {

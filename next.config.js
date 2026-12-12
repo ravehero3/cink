@@ -49,6 +49,7 @@ const nextConfig = {
     ],
   },
   swcMinify: false,
+  poweredByHeader: false,
   devIndicators: {
     buildActivity: false,
   },
@@ -77,6 +78,18 @@ const nextConfig = {
           {
             key: 'Access-Control-Allow-Credentials',
             value: 'true',
+          },
+          {
+            key: 'X-Content-Type-Options',
+            value: 'nosniff',
+          },
+          {
+            key: 'Referrer-Policy',
+            value: 'strict-origin-when-cross-origin',
+          },
+          {
+            key: 'X-Frame-Options',
+            value: 'SAMEORIGIN',
           },
         ],
       },

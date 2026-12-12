@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import crypto from 'crypto';
 import { sendPasswordResetEmail } from '@/lib/email';
+import { checkRateLimit, getClientIp, rateLimitResponse } from '@/lib/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,6 +13,15 @@ const getBaseUrl = () => {
 };
 
 export async function POST(request: Request) {
+  const ip = getClientIp(request);
+  const ipLimit = checkRateLimit(`auth-forgot:ip:${ip}`, 5, 15 * 60 * 1000);
+  if (!ipLimit.allowed) {
+    return rateLimitResponse(
+      'Příliš mnoho požadavků na obnovení hesla. Zkuste to prosím za chvíli.',
+      ipLimit.retryAfterSeconds
+    );
+  }
+
   try {
     const { email } = await request.json();
 
