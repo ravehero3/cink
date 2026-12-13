@@ -344,12 +344,35 @@ export default function OrderDetailPage({ params }: { params: { id: string } }) 
             </div>
 
             {order.packetaPacketId && (
-              <div className="mt-4 p-3 border border-black bg-white text-xs uppercase tracking-wider text-black">
-                <span className="font-bold">[ ZÁSILKOVNA ]</span> Zásilka vytvořena · ID {order.packetaPacketId}
+              <div className="mt-4 p-3 border border-black bg-white text-xs uppercase tracking-wider text-black space-y-2">
+                <div>
+                  <span className="font-bold">[ ZÁSILKOVNA ]</span> Zásilka vytvořena · ID {order.packetaPacketId}
+                  {order.trackingNumber && (
+                    <span className="block text-[#666666] mt-0.5 font-mono">Podací kód: {order.trackingNumber}</span>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <a
+                    href={`/api/admin/orders/${order.id}/packeta-label?format=${encodeURIComponent('A6 on A6')}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-1.5 text-xs uppercase font-medium border border-black bg-black text-white hover:bg-white hover:text-black transition-colors"
+                  >
+                    Štítek A6 (PDF)
+                  </a>
+                  <a
+                    href={`/api/admin/orders/${order.id}/packeta-label?format=${encodeURIComponent('A6 on A4')}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-1.5 text-xs uppercase font-medium border border-black bg-white text-black hover:bg-black hover:text-white transition-colors"
+                  >
+                    Štítek na A4 (PDF)
+                  </a>
+                </div>
               </div>
             )}
 
-            {order.packetaError && !order.packetaPacketId && order.shippingMethod === 'zasilkovna' && (
+            {order.packetaError && !order.packetaPacketId && order.shippingMethod === 'zasilkovna' && order.status !== 'CANCELLED' && (
               <div className="mt-4 p-3 border-l-4 border-black border border-black bg-white text-xs uppercase tracking-wider text-black">
                 <p className="font-bold mb-1">[ CHYBA ZÁSILKOVNY ]</p>
                 <p className="text-[#666666] mb-2">{order.packetaError}</p>
@@ -363,10 +386,14 @@ export default function OrderDetailPage({ params }: { params: { id: string } }) 
               </div>
             )}
 
-            {!order.packetaPacketId && !order.packetaError && order.shippingMethod === 'zasilkovna' && order.zasilkovnaId && (
+            {!order.packetaPacketId && !order.packetaError && order.shippingMethod === 'zasilkovna' && order.zasilkovnaId && order.status !== 'CANCELLED' && (
               <div className="mt-4 p-3 border border-black bg-white text-xs uppercase tracking-wider text-black">
                 <p className="font-bold mb-1">[ ZÁSILKA NEVYTVOŘENA ]</p>
-                <p className="text-[#666666] mb-2">Zásilka v systému Zásilkovny zatím nebyla vytvořena.</p>
+                <p className="text-[#666666] mb-2">
+                  {order.paymentStatus === 'PAID'
+                    ? 'Zásilka v systému Zásilkovny zatím nebyla vytvořena.'
+                    : 'Zásilka v Zásilkovně se vytvoří automaticky po zaplacení (nebo ji lze vytvořit ručně níže).'}
+                </p>
                 <button
                   onClick={retryPacketaCreation}
                   disabled={loading}

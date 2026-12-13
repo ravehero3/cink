@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { enforceWhiteEmailHtml } from '../lib/email';
-import { normalizePacketAttributes } from '../lib/packeta-api';
+import {
+  extractPacketaLabelBase64,
+  extractPacketaPacketResult,
+  normalizePacketAttributes,
+} from '../lib/packeta-api';
 
 test('enforceWhiteEmailHtml enforces light-only scheme and replaces dark backgrounds while preserving 1px hairlines', () => {
   const input = `<html><head><meta name="color-scheme: light"><meta name="supported-color-scheme: light"></head><body bgcolor="#000000" style="background:#000000;"><div style="height:1px;background:#000000;">&nbsp;</div><td style="background-color: black;">hi</td></body></html>`;
@@ -45,4 +49,27 @@ test('normalizePacketAttributes defaults eshop to ufosport.cz and supplies surna
 
   assert.equal(multi.name, 'Jan');
   assert.equal(multi.surname, 'Karel Novák');
+});
+
+test('extractPacketaPacketResult parses nested <result> from Packeta XML response', () => {
+  const nested = extractPacketaPacketResult({
+    status: 'ok',
+    result: {
+      id: '4665757012',
+      barcode: 'Z4665757012',
+      barcodeText: 'Z 466 5757 012',
+    },
+  });
+  assert.deepEqual(nested, { id: '4665757012', barcode: 'Z4665757012' });
+
+  const flat = extractPacketaPacketResult({ id: '123456' });
+  assert.deepEqual(flat, { id: '123456', barcode: 'Z123456' });
+});
+
+test('extractPacketaLabelBase64 extracts Base64 PDF content from Packeta XML response', () => {
+  const pdfB64 = extractPacketaLabelBase64({
+    status: 'ok',
+    result: 'JVBERi0xLjcK',
+  });
+  assert.equal(pdfB64, 'JVBERi0xLjcK');
 });

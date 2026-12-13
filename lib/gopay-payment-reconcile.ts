@@ -6,6 +6,7 @@ import {
   readPaymentCreationClaim,
 } from '@/lib/gopay-payment-attempt';
 import { sendGopayPaymentSuccessEffects } from '@/lib/gopay-payment-success';
+import { ensurePacketaPacketForOrder } from '@/lib/packeta-order';
 import type { GopayPaymentStatus } from '@/lib/gopay';
 
 export function validateGopayPaymentMatch(
@@ -175,6 +176,9 @@ export async function reconcileOrderWithGopayPayment(
 
   if (triggerSideEffects && txResult.shouldRunSideEffects) {
     await sendGopayPaymentSuccessEffects(txResult.order);
+    await ensurePacketaPacketForOrder(txResult.order.id).catch((err) => {
+      console.error('Failed to auto-create Packeta packet on PAID order:', err);
+    });
   }
 
   return {

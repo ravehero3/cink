@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { prisma, withRetry } from '@/lib/prisma';
-import { createPacketaClient, PacketaAPIError } from '@/lib/packeta-api';
 import { sendOrderConfirmationEmail, sendAdminOrderNotificationEmail } from '@/lib/email';
 import { validatePromoCode } from '@/lib/promo';
 import { calculateShippingCost } from '@/lib/shipping';
@@ -420,72 +419,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Step 8: Create Packeta shipment (if using Zásilkovna)
-    let packetaPacketId: string | null = null;
-
-    if (shippingMethod === 'zasilkovna' && zasilkovnaId) {
-      logInfo('Creating Packeta shipment', { zasilkovnaId, orderNumber });
-      try {
-        const packetaClient = createPacketaClient();
-        
-        const totalWeight = verifiedItems.reduce((sum: number, item: any) => {
-          return sum + (item.quantity * 0.5);
-        }, 0);
-
-        const packet = await packetaClient.createPacket({
-          number: orderNumber,
-          name: customerName,
-          surname: '',
-          email: customerEmail,
-          phone: customerPhone,
-          addressId: zasilkovnaId,
-          value: validatedTotalPrice,
-          weight: Math.max(totalWeight, 0.5),
-          eshop: process.env.PACKETA_ESHOP || 'ufosport.cz',
-        });
-
-        packetaPacketId = packet.id;
-
-        await withRetry(() => prisma.order.update({
-          where: { id: order.id },
-          data: {
-            packetaPacketId: packet.id,
-            trackingNumber: packet.barcode,
-            packetaError: null,
-          },
-        }));
-
-        logInfo('Packeta packet created', { packetId: packet.id, barcode: packet.barcode });
-      } catch (error) {
-        let userFriendlyMessage = 'Chyba při komunikaci se Zásilkovnou. Zkuste to prosím znovu.';
-        
-        if (error instanceof PacketaAPIError) {
-          userFriendlyMessage = error.userFriendlyMessage;
-          logError(errorId, 'Packeta API error (non-critical)', { 
-            technicalMessage: error.message, 
-            errorCode: error.errorCode,
-            userFriendlyMessage: error.userFriendlyMessage,
-            detail: error.detail 
-          });
-        } else if (error instanceof Error) {
-          if (error.message.includes('Packeta API password not configured')) {
-            userFriendlyMessage = 'Zásilkovna API heslo není správně nakonfigurováno. Kontaktujte podporu.';
-          }
-          logError(errorId, 'Packeta error (non-critical)', { message: error.message });
-        }
-
-        try {
-          await withRetry(() => prisma.order.update({
-            where: { id: order.id },
-            data: {
-              packetaError: userFriendlyMessage,
-            },
-          }));
-        } catch (updateError) {
-          logError(errorId, 'Failed to update order with Packeta error', updateError);
-        }
-      }
-    }
+    // Step 8: Packeta shipments are created automatically after GoPay confirms PAID
+    // (or manually via Admin), avoiding unused drafts for unpaid/abandoned orders.
+    const packetaPacketId: string | null = null;
 
     // Step 9: Send order confirmation email
     logInfo('Sending order confirmation email', { customerEmail, orderNumber });

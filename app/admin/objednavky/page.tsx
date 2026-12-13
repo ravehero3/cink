@@ -392,13 +392,29 @@ export default function AdminOrdersPage() {
             {orders.length} objednávek celkem · Klikněte na řádek pro detail
           </p>
         </div>
-        <button
-          onClick={handleSyncPayments}
-          disabled={syncingPayments}
-          className="px-4 py-2 text-xs font-bold uppercase tracking-wider border border-black bg-white text-black hover:bg-black hover:text-white transition-colors disabled:opacity-50 self-start sm:self-auto"
-        >
-          {syncingPayments ? 'Synchronizuji GoPay…' : 'Synchronizovat platby z GoPay'}
-        </button>
+        <div className="flex flex-wrap gap-2 self-start sm:self-auto">
+          <a
+            href="/api/admin/orders/packeta-labels?format=A6%20on%20A4"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-4 py-2 text-xs font-bold uppercase tracking-wider border border-black bg-black text-white hover:bg-white hover:text-black transition-colors"
+          >
+            Štítky Zásilkovny (PDF)
+          </a>
+          <a
+            href="/api/admin/orders/export-csv"
+            className="px-4 py-2 text-xs font-bold uppercase tracking-wider border border-black bg-white text-black hover:bg-black hover:text-white transition-colors"
+          >
+            Export CSV
+          </a>
+          <button
+            onClick={handleSyncPayments}
+            disabled={syncingPayments}
+            className="px-4 py-2 text-xs font-bold uppercase tracking-wider border border-black bg-white text-black hover:bg-black hover:text-white transition-colors disabled:opacity-50"
+          >
+            {syncingPayments ? 'Synchronizuji GoPay…' : 'Synchronizovat platby z GoPay'}
+          </button>
+        </div>
       </div>
 
       {/* Period selector cards */}

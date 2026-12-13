@@ -136,6 +136,45 @@ export function normalizePacketAttributes(attributes: PacketAttributes) {
   };
 }
 
+export function extractPacketaPacketResult(parsedResponseBody: any): {
+  id: string;
+  barcode: string;
+} {
+  const payload = parsedResponseBody?.result ?? parsedResponseBody;
+  if (!payload?.id) {
+    throw new PacketaAPIError('No packet ID returned from API', parsedResponseBody);
+  }
+  return {
+    id: String(payload.id),
+    barcode: String(payload.barcode || `Z${payload.id}`),
+  };
+}
+
+export function extractPacketaLabelBase64(parsedResponseBody: any): string {
+  const candidate =
+    typeof parsedResponseBody?.result === 'string'
+      ? parsedResponseBody.result
+      : typeof parsedResponseBody === 'string'
+        ? parsedResponseBody
+        : parsedResponseBody?.result?.pdf || parsedResponseBody?.pdf;
+
+  if (!candidate || typeof candidate !== 'string') {
+    throw new PacketaAPIError('No PDF label returned from API', parsedResponseBody);
+  }
+  return candidate.trim();
+}
+
+export const PACKETA_LABEL_FORMATS = [
+  'A6 on A6',
+  'A6 on A4',
+  'A7 on A7',
+  'A7 on A4',
+  '105x35mm on A4',
+  'A8 on A8',
+] as const;
+
+export type PacketaLabelFormat = (typeof PACKETA_LABEL_FORMATS)[number];
+
 export class PacketaAPI {
   private apiUrl = 'https://www.zasilkovna.cz/api/rest';
   private apiPassword: string;
@@ -249,19 +288,39 @@ export class PacketaAPI {
       };
 
       const response = await this.callAPI('createPacket', packetData);
-
-      if (!response.id) {
-        throw new PacketaAPIError('No packet ID returned from API', response);
-      }
-
-      return {
-        id: String(response.id),
-        barcode: String(response.barcode || ''),
-      };
+      return extractPacketaPacketResult(response);
     } catch (error) {
       console.error('Error creating Packeta packet:', error);
       throw error;
     }
+  }
+
+  async packetLabelPdf(
+    packetId: string,
+    format: PacketaLabelFormat = 'A6 on A6',
+    offset: number = 0
+  ): Promise<Buffer> {
+    const response = await this.callAPI('packetLabelPdf', {
+      packetId,
+      format,
+      offset,
+    });
+    const base64 = extractPacketaLabelBase64(response);
+    return Buffer.from(base64, 'base64');
+  }
+
+  async packetsLabelsPdf(
+    packetIds: string[],
+    format: PacketaLabelFormat = 'A6 on A4',
+    offset: number = 0
+  ): Promise<Buffer> {
+    const response = await this.callAPI('packetsLabelsPdf', {
+      packetIds: { id: packetIds },
+      format,
+      offset,
+    });
+    const base64 = extractPacketaLabelBase64(response);
+    return Buffer.from(base64, 'base64');
   }
 
   async packetStatus(packetId: string): Promise<PacketaResponse> {
