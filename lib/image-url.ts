@@ -1,27 +1,31 @@
 /**
- * Convert local image paths to full URLs
- * Handles:
- * - Local /uploads/images/* paths → https://ufosport.cz/uploads/images/*
- * - Already-full URLs (http/https) → returned as-is
- * - Relative paths without protocol → returned as-is (for client-relative paths)
+ * Normalize image paths for storefront rendering and APIs.
+ * Local /uploads/* paths remain relative so they always load from the
+ * active domain (ufosport.cz or www.ufosport.cz) without cross-host issues.
  */
 export function getFullImageUrl(imagePath: string | null | undefined): string {
   if (!imagePath) return '';
-  
-  // Already a full URL
+
+  // Normalize old hardcoded absolute ufosport.cz upload URLs to relative paths
+  // when rendering in the app so apex/www always stay same-origin.
+  if (imagePath.startsWith('https://ufosport.cz/uploads/')) {
+    return imagePath.slice('https://ufosport.cz'.length);
+  }
+  if (imagePath.startsWith('https://www.ufosport.cz/uploads/')) {
+    return imagePath.slice('https://www.ufosport.cz'.length);
+  }
+
+  return imagePath;
+}
+
+/**
+ * Convert a relative upload path into an absolute URL for OpenGraph / crawlers.
+ */
+export function toAbsoluteSiteUrl(imagePath: string | null | undefined): string {
+  if (!imagePath) return '';
   if (imagePath.startsWith('http://') || imagePath.startsWith('https://')) {
     return imagePath;
   }
-  
-  // Local upload path
-  if (imagePath.startsWith('/uploads/')) {
-    // Use the current domain (will work in browser and server contexts)
-    const baseUrl = typeof window !== 'undefined' 
-      ? window.location.origin
-      : process.env.NEXT_PUBLIC_SITE_URL || 'https://ufosport.cz';
-    return `${baseUrl}${imagePath}`;
-  }
-  
-  // Return as-is for other cases
-  return imagePath;
+  const baseUrl = process.env.NEXTAUTH_URL || process.env.NEXT_PUBLIC_SITE_URL || 'https://www.ufosport.cz';
+  return imagePath.startsWith('/') ? `${baseUrl}${imagePath}` : `${baseUrl}/${imagePath}`;
 }

@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { prisma } from '@/lib/prisma';
-import { getFullImageUrl } from '@/lib/image-url';
+import { getFullImageUrl, toAbsoluteSiteUrl } from '@/lib/image-url';
 import { isMadeToOrderProduct, getMadeToOrderConfig } from '@/lib/made-to-order';
 import ProductDetailClient, { type ProductDetailData } from './ProductDetailClient';
 import type { SizeChartType } from '@/components/SizeChart';
@@ -96,7 +96,7 @@ export async function generateMetadata({
     openGraph: {
       title: `${product.name} | UFO SPORT`,
       description,
-      images: product.images[0] ? [product.images[0]] : [],
+      images: product.images[0] ? [toAbsoluteSiteUrl(product.images[0])] : [],
     },
   };
 }
