@@ -112,6 +112,30 @@ export class PacketaAPIError extends Error {
   }
 }
 
+export function normalizePacketAttributes(attributes: PacketAttributes) {
+  const trimmedName = (attributes.name || '').trim();
+  const nameParts = trimmedName ? trimmedName.split(/\s+/) : ['Zákazník'];
+  const firstName = nameParts[0] || 'Zákazník';
+  const splitSurname = nameParts.length > 1 ? nameParts.slice(1).join(' ') : '';
+  const defaultEshop = process.env.PACKETA_ESHOP || 'ufosport.cz';
+
+  return {
+    number: attributes.number,
+    name: firstName,
+    surname: splitSurname || (attributes.surname || '').trim() || firstName,
+    email: attributes.email,
+    phone: attributes.phone,
+    addressId: attributes.addressId,
+    value: attributes.value,
+    weight: attributes.weight || 1,
+    eshop:
+      attributes.eshop && attributes.eshop !== 'UFOSport'
+        ? attributes.eshop
+        : defaultEshop,
+    ...(attributes.cod && attributes.cod > 0 ? { cod: attributes.cod } : {}),
+  };
+}
+
 export class PacketaAPI {
   private apiUrl = 'https://www.zasilkovna.cz/api/rest';
   private apiPassword: string;
@@ -220,30 +244,9 @@ export class PacketaAPI {
 
   async createPacket(attributes: PacketAttributes): Promise<{ id: string; barcode: string }> {
     try {
-      const nameParts = attributes.name.split(' ');
-      const surname = nameParts.length > 1 ? nameParts.slice(1).join(' ') : '';
-      const firstName = nameParts[0];
-
       const packetData = {
-        packetAttributes: {
-          number: attributes.number,
-          name: firstName,
-          surname: surname || attributes.surname,
-          email: attributes.email,
-          phone: attributes.phone,
-          addressId: attributes.addressId,
-          value: attributes.value,
-          weight: attributes.weight || 1,
-          eshop: attributes.eshop || 'UFOSport',
-        },
+        packetAttributes: normalizePacketAttributes(attributes),
       };
-
-      if (attributes.cod && attributes.cod > 0) {
-        packetData.packetAttributes = {
-          ...packetData.packetAttributes,
-          cod: attributes.cod,
-        } as any;
-      }
 
       const response = await this.callAPI('createPacket', packetData);
 
@@ -292,17 +295,7 @@ export class PacketaAPI {
   async packetAttributesValid(attributes: PacketAttributes): Promise<boolean> {
     try {
       const packetData = {
-        packetAttributes: {
-          number: attributes.number,
-          name: attributes.name,
-          surname: attributes.surname,
-          email: attributes.email,
-          phone: attributes.phone,
-          addressId: attributes.addressId,
-          value: attributes.value,
-          weight: attributes.weight || 1,
-          eshop: attributes.eshop || 'UFOSport',
-        },
+        packetAttributes: normalizePacketAttributes(attributes),
       };
 
       await this.callAPI('packetAttributesValid', packetData);

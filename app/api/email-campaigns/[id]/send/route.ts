@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { Resend } from 'resend';
+import { enforceWhiteEmailHtml } from '@/lib/email';
 
 const getResendClient = () => {
   if (!process.env.RESEND_API_KEY) {
@@ -15,16 +16,17 @@ async function renderEmailFromBlocks(blocks: any[]) {
     <html>
       <head>
         <style>
-          body { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; line-height: 1.6; color: #333; }
-          h1, h2, h3, h4, h5, h6 { margin: 20px 0 10px 0; }
-          p { margin: 12px 0; }
+          :root { color-scheme: light only; supported-color-schemes: light only; }
+          html, body { background: #ffffff !important; background-color: #ffffff !important; color: #000000 !important; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; line-height: 1.6; margin: 0; padding: 24px; }
+          h1, h2, h3, h4, h5, h6 { margin: 20px 0 10px 0; color: #000000; }
+          p { margin: 12px 0; color: #000000; }
           .offer { background-color: #ffe0e6; padding: 20px; border-radius: 6px; text-align: center; margin: 16px 0; }
           .code { background-color: #e8f5e9; padding: 16px; border-radius: 4px; text-align: center; font-family: monospace; font-weight: bold; font-size: 18px; margin: 16px 0; letter-spacing: 1px; }
           img { max-width: 100%; height: auto; }
-          .footer { margin-top: 30px; padding-top: 20px; border-top: 1px solid #ddd; font-size: 12px; color: #999; text-align: center; }
+          .footer { margin-top: 30px; padding-top: 20px; border-top: 1px solid #ddd; font-size: 12px; color: #666; text-align: center; }
         </style>
       </head>
-      <body>
+      <body bgcolor="#ffffff" style="background:#ffffff;background-color:#ffffff;color:#000000;margin:0;padding:24px;">
   `;
 
   for (const block of blocks) {
@@ -95,7 +97,7 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     }
 
     const blocks = JSON.parse(campaign.content);
-    const html = await renderEmailFromBlocks(blocks);
+    const html = enforceWhiteEmailHtml(await renderEmailFromBlocks(blocks));
 
     const resend = getResendClient();
     if (!resend) {

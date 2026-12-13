@@ -4,12 +4,10 @@ import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { renderEmail, EMAIL_CATALOG, SAMPLE_VARS, type EmailType } from '@/lib/email-catalog';
 import type { EmailTemplateCustomization } from '@/lib/email-layout';
+import { enforceWhiteEmailHtml } from '@/lib/email';
 
-// Removed: enforceWhiteBackground function - emails now display with their proper white backgrounds
-// Previously this function was forcing all white backgrounds to black in preview
 function enforceWhiteBackground(html: string): string {
-  // Keep HTML as-is - trust the email-layout.ts template which now uses white backgrounds
-  return html;
+  return enforceWhiteEmailHtml(html);
 }
 
 export async function GET(request: NextRequest) {
@@ -41,7 +39,7 @@ export async function GET(request: NextRequest) {
       preheader: '',
       header2Title: campaign.subject || 'UFO SPORT',
       header2Subtitle: '',
-      infoHtml: `<p style="margin:0 0 16px 0;font-size:15px;line-height:20px;color:#ffffff;font-family:'Inter',Arial,sans-serif;">${campaign.content || ''}</p>`,
+      infoHtml: `<p style="margin:0 0 16px 0;font-size:15px;line-height:20px;color:#000000;font-family:'Inter',Arial,sans-serif;">${campaign.content || ''}</p>`,
       actionText: '',
       actionButton: { label: 'PŘEJÍT DO OBCHODU', href: WEBSITE_URL },
       showBrowseAll: true,
@@ -98,7 +96,7 @@ export async function POST(request: NextRequest) {
         preheader: '',
         header2Title: subject || 'UFO SPORT',
         header2Subtitle: '',
-        infoHtml: `<p style="margin:0 0 16px 0;font-size:15px;line-height:20px;color:#ffffff;font-family:'Inter',Arial,sans-serif;">${content || ''}</p>`,
+        infoHtml: `<p style="margin:0 0 16px 0;font-size:15px;line-height:20px;color:#000000;font-family:'Inter',Arial,sans-serif;">${content || ''}</p>`,
         actionText: '',
         actionButton: { label: 'PŘEJÍT DO OBCHODU', href: WEBSITE_URL },
         showBrowseAll: true,
@@ -149,7 +147,7 @@ export async function POST(request: NextRequest) {
 
     const customHtml = html.replace(
       /<td class="pad-info"[\s\S]*?<\/td>/,
-      `<td class="pad-info" height="234" align="left" valign="middle" style="height:234px;padding:0 80px;font-size:15px;line-height:20px;background:#000000;color:#ffffff;">${inner}</td>`
+      `<td class="pad-info" height="234" align="left" valign="middle" style="height:234px;padding:0 80px;font-size:15px;line-height:20px;background:#ffffff;color:#000000;">${inner}</td>`
     );
 
     return new NextResponse(enforceWhiteBackground(customHtml), {

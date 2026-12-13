@@ -441,7 +441,7 @@ export async function POST(request: NextRequest) {
           addressId: zasilkovnaId,
           value: validatedTotalPrice,
           weight: Math.max(totalWeight, 0.5),
-          eshop: 'UFOSport',
+          eshop: process.env.PACKETA_ESHOP || 'ufosport.cz',
         });
 
         packetaPacketId = packet.id;

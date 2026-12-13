@@ -62,7 +62,7 @@ export async function POST(
         addressId: order.zasilkovnaId,
         value: Number(order.totalPrice),
         weight: Math.max(totalWeight, 0.5),
-        eshop: 'UFOSport',
+        eshop: process.env.PACKETA_ESHOP || 'ufosport.cz',
       });
 
       await prisma.order.update({
@@ -82,9 +82,9 @@ export async function POST(
     } catch (error) {
       console.error('Failed to create Packeta packet:', error);
 
-      let errorMessage = 'Unknown error';
+      let errorMessage = 'Chyba při komunikaci se Zásilkovnou.';
       if (error instanceof PacketaAPIError) {
-        errorMessage = error.message;
+        errorMessage = error.userFriendlyMessage;
       } else if (error instanceof Error) {
         errorMessage = error.message;
       }

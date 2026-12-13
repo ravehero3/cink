@@ -22,6 +22,7 @@ export const buttonStyle = `
   display: inline-block;
   background-color: #ffffff;
   color: #000000;
+  border: 1px solid #000000;
   padding: 12px 24px;
   text-decoration: none;
   font-size: 14px;
@@ -36,7 +37,7 @@ export const buttonStyle = `
 export function emailButton(href: string, label: string) {
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto;border-collapse:separate;">
     <tr>
-      <td align="center" width="240" bgcolor="#ffffff" style="width:240px;background:#ffffff;border-radius:2px;">
+      <td align="center" width="240" bgcolor="#ffffff" style="width:240px;background:#ffffff;border:1px solid #000000;border-radius:2px;">
         <a href="${href}" style="display:block;height:44px;line-height:44px;font-family:${FONT_STACK};font-size:14px;font-weight:600;letter-spacing:1px;color:#000000;text-decoration:none;text-transform:uppercase;background:#ffffff;border-radius:2px;">${label}</a>
       </td>
     </tr>
@@ -417,7 +418,7 @@ export function buildEmailHtml(params: EmailTemplateParams): string {
           <td class="pad-h2" height="136" align="center" valign="middle" style="height:136px;padding:0 40px;font-size:15px;line-height:20px;position:relative;background:#ffffff;color:#000000;">
             ${renderSectionControls('header2')}
             <div style="font-size:15px;line-height:20px;font-weight:700;text-transform:uppercase;margin:0 0 12px;color:#000000;">${header2Title}</div>
-            <div style="font-size:15px;line-height:20px;font-weight:400;margin:0 auto;max-width:460px;color:#cccccc;">${header2Subtitle}</div>
+            <div style="font-size:15px;line-height:20px;font-weight:400;margin:0 auto;max-width:460px;color:#555555;">${header2Subtitle}</div>
           </td>
         </tr>
       `,
@@ -504,7 +505,7 @@ export function buildEmailHtml(params: EmailTemplateParams): string {
             <div style="height:24px;line-height:24px;font-size:0;">&nbsp;</div>
             <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto;border-collapse:separate;">
               <tr>
-                <td align="center" width="240" bgcolor="#ffffff" style="width:240px;background:#ffffff;border-radius:2px;">
+                <td align="center" width="240" bgcolor="#ffffff" style="width:240px;background:#ffffff;border:1px solid #000000;border-radius:2px;">
                   <a href="${actionButton.href}" style="display:block;height:44px;line-height:44px;font-family:'Inter',Arial,Helvetica,sans-serif;font-size:14px;font-weight:600;letter-spacing:1px;color:#000000;text-decoration:none;text-transform:uppercase;background:#ffffff;border-radius:2px;">${actionButton.label}</a>
                 </td>
               </tr>
@@ -525,7 +526,7 @@ export function buildEmailHtml(params: EmailTemplateParams): string {
             ${renderSectionControls('browseAll')}
             <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto;border-collapse:separate;">
               <tr>
-                <td align="center" width="240" bgcolor="#ffffff" style="width:240px;background:#ffffff;border-radius:2px;">
+                <td align="center" width="240" bgcolor="#ffffff" style="width:240px;background:#ffffff;border:1px solid #000000;border-radius:2px;">
                   <a href="${WEBSITE_URL}/produkty" style="display:block;height:44px;line-height:44px;font-family:'Inter',Arial,Helvetica,sans-serif;font-size:14px;font-weight:600;letter-spacing:1px;color:#000000;text-decoration:none;text-transform:uppercase;background:#ffffff;border-radius:2px;">ZOBRAZIT VŠE</a>
                 </td>
               </tr>
@@ -581,7 +582,7 @@ export function buildEmailHtml(params: EmailTemplateParams): string {
               <tr>
                 <td align="center" bgcolor="#ffffff" style="padding:0 18px;background:#ffffff;background-color:#ffffff;"><a href="https://www.instagram.com/ufosport"><img src="https://cdn.simpleicons.org/instagram/000000" width="24" height="24" alt="Instagram" style="display:block;width:24px;height:24px;border:0;"></a></td>
                 <td align="center" bgcolor="#ffffff" style="padding:0 18px;background:#ffffff;background-color:#ffffff;"><a href="https://www.tiktok.com/@ufosport"><img src="https://cdn.simpleicons.org/tiktok/000000" width="24" height="24" alt="TikTok" style="display:block;width:24px;height:24px;border:0;"></a></td>
-                <td align="center" bgcolor="#ffffff" style="padding:0 18px;background:#ffffff;background-color:#ffffff;"><a href="https://www.ufosport.cz"><img src="${WEBSITE_URL}/ufosport-globe-icon-white.png" width="24" height="24" alt="UFO SPORT" style="display:block;width:24px;height:24px;border:0;"></a></td>
+                <td align="center" bgcolor="#ffffff" style="padding:0 18px;background:#ffffff;background-color:#ffffff;"><a href="https://www.ufosport.cz"><img src="${WEBSITE_URL}/ufosport-globe-icon.png" width="24" height="24" alt="UFO SPORT" style="display:block;width:24px;height:24px;border:0;"></a></td>
                 <td align="center" bgcolor="#ffffff" style="padding:0 18px;background:#ffffff;background-color:#ffffff;"><a href="https://www.youtube.com/@ufosport"><img src="https://cdn.simpleicons.org/youtube/000000" width="24" height="24" alt="YouTube" style="display:block;width:24px;height:24px;border:0;"></a></td>
                 <td align="center" bgcolor="#ffffff" style="padding:0 18px;background:#ffffff;background-color:#ffffff;"><a href="https://www.facebook.com/ufosport"><img src="https://cdn.simpleicons.org/facebook/000000" width="24" height="24" alt="Facebook" style="display:block;width:24px;height:24px;border:0;"></a></td>
               </tr>
@@ -785,22 +786,29 @@ export function buildEmailHtml(params: EmailTemplateParams): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme: light">
-<meta name="supported-color-scheme: light">
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light only">
 <meta name="x-apple-disable-message-reformatting">
 <title>${subject}</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
   :root {
-    color-scheme: light;
-    supported-color-scheme: light;
+    color-scheme: light only;
+    supported-color-schemes: light only;
   }
   body, table, td, p, a, div {
     font-family: 'Inter', Arial, Helvetica, sans-serif;
   }
-  body { margin:0; padding:0; background:#ffffff; background-color:#ffffff; color:#000000; }
+  html, body { margin:0; padding:0; background:#ffffff !important; background-color:#ffffff !important; color:#000000 !important; }
   table { border-collapse:collapse; }
   a { color:#000000; }
+  @media (prefers-color-scheme: dark) {
+    html, body, table.wrap, td.pad-info, td.pad-h2, td.pad-foot, td.fcol, td.gcell {
+      background:#ffffff !important;
+      background-color:#ffffff !important;
+      color:#000000 !important;
+    }
+  }
   @media (max-width:620px) {
     .wrap { width:100% !important; max-width:100% !important; }
     .pad-info { padding-left:24px !important; padding-right:24px !important; }

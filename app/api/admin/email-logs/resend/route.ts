@@ -4,6 +4,7 @@ import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { Resend } from 'resend';
 import { renderEmail, SAMPLE_VARS, type EmailType } from '@/lib/email-catalog';
+import { enforceWhiteEmailHtml } from '@/lib/email';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,7 +36,7 @@ export async function POST(request: NextRequest) {
     }
 
     const rawHtml = log.html || renderEmail((log.type as EmailType) || 'ORDER_CONFIRMATION', SAMPLE_VARS).html;
-    const finalHtml = rawHtml;
+    const finalHtml = enforceWhiteEmailHtml(rawHtml);
 
     const resend = new Resend(apiKey);
     const subject = log.subject;

@@ -12,9 +12,33 @@ if (!RESEND_API_KEY) {
 
 const resend = RESEND_API_KEY ? new Resend(RESEND_API_KEY) : null;
 
-// Removed: enforceBlackBackground - outgoing emails now preserve their clean, professional white styling
-function sanitizeOutgoingEmailHtml(html: string): string {
-  return html;
+// Force all outgoing emails to keep white background (#ffffff) and prevent dark-mode inversion
+export function enforceWhiteEmailHtml(html: string): string {
+  if (!html) return html;
+
+  let out = html
+    // Fix malformed legacy meta tags if re-sending older logged emails
+    .replace(/<meta\s+name=["']color-scheme:\s*light["']\s*\/?>/gi, '<meta name="color-scheme" content="light only">')
+    .replace(/<meta\s+name=["']supported-color-scheme:\s*light["']\s*\/?>/gi, '<meta name="supported-color-schemes" content="light only">')
+    // Replace any legacy dark backgrounds on body / table / td (never touching 1px divider lines)
+    .replace(/bgcolor=(["'])?(?:#000000|#000|black)\1?/gi, 'bgcolor="#ffffff"')
+    .replace(/(background(?:-color)?\s*:\s*)(?:#000000|#000|black|rgb\(\s*0\s*,\s*0\s*,\s*0\s*\))/gi, (match, prefix, offset, str) => {
+      const tagStart = str.lastIndexOf('<', offset);
+      const tagEnd = str.indexOf('>', offset);
+      const currentTag = tagStart !== -1 && tagEnd !== -1 && tagEnd > offset ? str.slice(tagStart, tagEnd) : '';
+      if (/height\s*:\s*1px|height\s*:\s*2px/i.test(currentTag)) return match; // keep hairline dividers black
+      return `${prefix}#ffffff`;
+    });
+
+  // Inject light-only color-scheme meta tags if HTML doesn't already include valid ones
+  if (/<head[^>]*>/i.test(out) && !/name=["']color-scheme["']\s+content=/i.test(out)) {
+    out = out.replace(
+      /<head([^>]*)>/i,
+      `<head$1><meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light only">`
+    );
+  }
+
+  return out;
 }
 
 const FROM_EMAIL = 'UFO Sport <noreply@ufosport.cz>';
@@ -87,7 +111,7 @@ export async function sendCatalogEmail(options: {
   }
 
   try {
-    const finalHtml = sanitizeOutgoingEmailHtml(rendered.html);
+    const finalHtml = enforceWhiteEmailHtml(rendered.html);
     const result = await resend.emails.send({
       from: FROM_EMAIL,
       to,
@@ -105,7 +129,7 @@ export async function sendCatalogEmail(options: {
     return { success: true, result };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    const finalHtml = sanitizeOutgoingEmailHtml(rendered.html);
+    const finalHtml = enforceWhiteEmailHtml(rendered.html);
     await logEmail({ toEmail: to, type, subject: rendered.subject, html: finalHtml, status: 'failed', error: message, journeyId });
     return { success: false, error };
   }

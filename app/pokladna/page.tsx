@@ -63,6 +63,9 @@ export default function CheckoutPage() {
   const [promoSuccess, setPromoSuccess] = useState('');
   const [termsError, setTermsError] = useState('');
   const [isPplModalOpen, setIsPplModalOpen] = useState(false);
+  const [pplMapStatus, setPplMapStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const [pplReloadKey, setPplReloadKey] = useState(0);
+  const pplMapRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (isNavigatingToPayment.current) return;
@@ -116,10 +119,13 @@ export default function CheckoutPage() {
     const handlePplSelect = (event: any) => {
       const point = event.detail;
       if (point) {
+        const addressParts = [point.street, point.city].filter(Boolean).join(' ');
         setFormData(prev => ({
           ...prev,
-          pplId: point.code || point.id,
-          pplName: `${point.name}, ${point.address || (point.street + ' ' + point.city)}`,
+          pplId: String(point.code || point.id || ''),
+          pplName: point.name
+            ? `${point.name}, ${point.address || addressParts}`
+            : (point.address || addressParts || String(point.code || 'PPL výdejní místo')),
         }));
         setIsPplModalOpen(false);
       }
@@ -128,6 +134,57 @@ export default function CheckoutPage() {
     document.addEventListener('ppl-parcelshop-map', handlePplSelect);
     return () => document.removeEventListener('ppl-parcelshop-map', handlePplSelect);
   }, []);
+
+  useEffect(() => {
+    if (!isPplModalOpen) {
+      setPplMapStatus('idle');
+      return;
+    }
+
+    const container = pplMapRef.current;
+    if (!container) return;
+
+    setPplMapStatus('loading');
+    container.innerHTML = '';
+
+    if (!document.getElementById('ppl-widget-css')) {
+      const pplStyle = document.createElement('link');
+      pplStyle.id = 'ppl-widget-css';
+      pplStyle.rel = 'stylesheet';
+      pplStyle.href = 'https://www.ppl.cz/sources/map/main.css';
+      document.head.appendChild(pplStyle);
+    }
+
+    const observer = new MutationObserver(() => {
+      if (container.children.length > 0) {
+        setPplMapStatus('ready');
+      }
+    });
+    observer.observe(container, { childList: true });
+
+    const existingScript = document.getElementById('ppl-widget-script');
+    if (existingScript) {
+      existingScript.remove();
+    }
+
+    const pplScript = document.createElement('script');
+    pplScript.id = 'ppl-widget-script';
+    pplScript.src = `https://www.ppl.cz/sources/map/main.js?v=${Date.now()}`;
+    pplScript.async = true;
+    pplScript.onerror = () => setPplMapStatus('error');
+    document.head.appendChild(pplScript);
+
+    const timeout = setTimeout(() => {
+      if (container.children.length === 0) {
+        setPplMapStatus('error');
+      }
+    }, 15000);
+
+    return () => {
+      observer.disconnect();
+      clearTimeout(timeout);
+    };
+  }, [isPplModalOpen, pplReloadKey]);
 
   const rawSubtotal = getTotal();
   const subtotal = typeof rawSubtotal === 'number' && !isNaN(rawSubtotal) ? rawSubtotal : 0;
@@ -1560,61 +1617,48 @@ export default function CheckoutPage() {
       </footer>
 
       {/* PPL Modal */}
-      <div
-        style={{
-          position: 'fixed',
-          inset: 0,
-          zIndex: 100,
-          backgroundColor: isPplModalOpen ? 'rgba(0,0,0,0.5)' : 'transparent',
-          pointerEvents: isPplModalOpen ? 'auto' : 'none',
-          opacity: isPplModalOpen ? 1 : 0,
-          transition: 'opacity 0.3s',
-          display: 'flex',
-          alignItems: 'flex-end'
-        }}
-      >
+      {isPplModalOpen && (
         <div
           style={{
             position: 'fixed',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            zIndex: 101,
-            backgroundColor: '#fff',
+            inset: 0,
+            zIndex: 100,
+            backgroundColor: 'rgba(0,0,0,0.5)',
             display: 'flex',
             flexDirection: 'column',
-            opacity: isPplModalOpen ? 1 : 0,
-            pointerEvents: isPplModalOpen ? 'auto' : 'none',
-            transition: 'opacity 0.3s',
+            width: '100%',
+            height: '100%',
             maxHeight: '100vh',
             overflow: 'hidden',
-            width: '100%',
-            height: '100%'
           }}
         >
-          <div style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            padding: '16px',
-            borderBottom: '1px solid #000',
-            backgroundColor: '#000',
-            flexShrink: 0,
-            minHeight: '56px',
-            zIndex: 102
-          }}>
-            <h2 style={{
-              margin: 0,
-              fontSize: '14px',
-              fontWeight: 700,
-              textTransform: 'uppercase',
-              color: '#fff',
-              flex: 1
-            }}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              padding: '16px',
+              borderBottom: '1px solid #000',
+              backgroundColor: '#000',
+              flexShrink: 0,
+              minHeight: '56px',
+              zIndex: 102,
+            }}
+          >
+            <h2
+              style={{
+                margin: 0,
+                fontSize: '14px',
+                fontWeight: 700,
+                textTransform: 'uppercase',
+                color: '#fff',
+                flex: 1,
+              }}
+            >
               Vyberte výdejní místo PPL
             </h2>
             <button
+              type="button"
               onClick={() => setIsPplModalOpen(false)}
               style={{
                 background: 'none',
@@ -1631,27 +1675,95 @@ export default function CheckoutPage() {
                 minHeight: '44px',
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'center'
+                justifyContent: 'center',
               }}
             >
               Zavřít
             </button>
           </div>
           <div
-            id="ppl-parcelshop-map"
-            data-language="cs"
-            data-mode="default"
             style={{
+              position: 'relative',
               flex: 1,
               width: '100%',
-              height: '100%',
-              overflow: 'auto',
+              minHeight: '500px',
               backgroundColor: '#f5f5f5',
-              WebkitOverflowScrolling: 'touch'
+              overflow: 'auto',
+              WebkitOverflowScrolling: 'touch',
             }}
-          ></div>
+          >
+            {pplMapStatus === 'loading' && (
+              <div
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: '24px',
+                  fontSize: '13px',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.06em',
+                  color: '#000',
+                  backgroundColor: '#f5f5f5',
+                  zIndex: 1,
+                }}
+              >
+                Načítám mapu PPL výdejních míst…
+              </div>
+            )}
+            {pplMapStatus === 'error' && (
+              <div
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '12px',
+                  padding: '24px',
+                  textAlign: 'center',
+                  backgroundColor: '#fff',
+                  color: '#000',
+                  zIndex: 2,
+                }}
+              >
+                <p style={{ margin: 0, fontSize: '13px', fontWeight: 600, textTransform: 'uppercase' }}>
+                  Mapu PPL se nepodařilo načíst.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setPplReloadKey((k) => k + 1)}
+                  style={{
+                    border: '1px solid #000',
+                    backgroundColor: '#000',
+                    color: '#fff',
+                    padding: '10px 20px',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    textTransform: 'uppercase',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Zkusit znovu
+                </button>
+              </div>
+            )}
+            <div
+              ref={pplMapRef}
+              id="ppl-parcelshop-map"
+              data-language="cs"
+              data-mode="default"
+              style={{
+                width: '100%',
+                height: '100%',
+                minHeight: '500px',
+              }}
+            />
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
