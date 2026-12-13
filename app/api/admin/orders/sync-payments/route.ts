@@ -2,30 +2,17 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import {
+  fetchGopayPaymentStatus,
+  getGopayAccessToken,
+  getGopayBaseUrl,
+} from '@/lib/gopay';
+import { reconcileOrderWithGopayPayment } from '@/lib/gopay-payment-reconcile';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
-async function getGopayAccessToken(gopayBaseUrl: string): Promise<string | null> {
-  const auth = Buffer.from(`${process.env.GOPAY_CLIENT_ID}:${process.env.GOPAY_CLIENT_SECRET}`).toString('base64');
-  try {
-    const tokenResponse = await fetch(`${gopayBaseUrl}/oauth2/token`, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Basic ${auth}`,
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
-      body: 'grant_type=client_credentials&scope=payment-all',
-    });
-    if (!tokenResponse.ok) return null;
-    const tokenData = await tokenResponse.json();
-    return tokenData.access_token || null;
-  } catch {
-    return null;
-  }
-}
-
-export async function POST(request: NextRequest) {
+export async function POST(_request: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
     if (!session || session.user?.role !== 'ADMIN') {
@@ -36,17 +23,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'GoPay není nakonfigurováno' }, { status: 500 });
     }
 
-    const isProduction = process.env.GOPAY_ENVIRONMENT === 'production';
-    const gopayBaseUrl = isProduction
-      ? 'https://gate.gopay.cz/api'
-      : 'https://gw.sandbox.gopay.com/api';
-
-    const accessToken = await getGopayAccessToken(gopayBaseUrl);
+    const accessToken = await getGopayAccessToken(getGopayBaseUrl());
     if (!accessToken) {
       return NextResponse.json({ error: 'Nepodařilo se autorizovat u GoPay' }, { status: 500 });
     }
 
-    // Find all orders with paymentId that are still PENDING or have PENDING paymentStatus
+    // Find all orders with paymentId whose paymentStatus is still PENDING or FAILED
     const pendingOrders = await prisma.order.findMany({
       where: {
         paymentId: { not: null },
@@ -68,81 +50,55 @@ export async function POST(request: NextRequest) {
     for (const order of pendingOrders) {
       if (!order.paymentId) continue;
       try {
-        const statusResponse = await fetch(`${gopayBaseUrl}/payments/payment/${order.paymentId}`, {
-          method: 'GET',
-          headers: {
-            'Authorization': `Bearer ${accessToken}`,
-            'Content-Type': 'application/json',
-          },
-        });
-
-        if (!statusResponse.ok) {
-          results.push({ orderNumber: order.orderNumber, paymentId: order.paymentId, before: order.paymentStatus, after: order.paymentStatus, gopayState: 'ERROR', updated: false, error: `HTTP ${statusResponse.status}` });
+        const gopayResult = await fetchGopayPaymentStatus(order.paymentId, accessToken);
+        if (!gopayResult.ok) {
+          results.push({
+            orderNumber: order.orderNumber,
+            paymentId: order.paymentId,
+            before: order.paymentStatus,
+            after: order.paymentStatus,
+            gopayState: 'ERROR',
+            updated: false,
+            error: `HTTP ${gopayResult.status}`,
+          });
           continue;
         }
 
-        const paymentData = await statusResponse.json();
-        const gopayState: string = paymentData.state;
+        const reconcile = await reconcileOrderWithGopayPayment(order.id, gopayResult.data, {
+          triggerSideEffects: true,
+        });
 
-        let newPaymentStatus = order.paymentStatus;
-        let newOrderStatus = order.status;
-
-        switch (gopayState) {
-          case 'PAID':
-            newPaymentStatus = 'PAID';
-            if (order.status === 'PENDING') newOrderStatus = 'PAID';
-            break;
-          case 'CANCELED':
-          case 'TIMEOUTED':
-            newPaymentStatus = 'FAILED';
-            if (order.status === 'PENDING') newOrderStatus = 'CANCELLED';
-            break;
-          case 'REFUNDED':
-            newPaymentStatus = 'REFUNDED';
-            break;
-          case 'CREATED':
-          case 'PAYMENT_METHOD_CHOSEN':
-            newPaymentStatus = 'PENDING';
-            break;
-        }
-
-        const statusChanged = newPaymentStatus !== order.paymentStatus || newOrderStatus !== order.status;
-        let changed = false;
-
-        if (statusChanged) {
-          const updateResult = await prisma.order.updateMany({
-            where: { id: order.id, paymentId: order.paymentId },
-            data: { paymentStatus: newPaymentStatus, status: newOrderStatus, gopayData: paymentData, updatedAt: new Date() },
+        if (reconcile.kind !== 'updated') {
+          results.push({
+            orderNumber: order.orderNumber,
+            paymentId: order.paymentId,
+            before: order.paymentStatus,
+            after: order.paymentStatus,
+            gopayState: gopayResult.data.state || 'UNKNOWN',
+            updated: false,
+            error: reconcile.kind,
           });
-          changed = updateResult.count > 0;
-          if (!changed) {
-            newPaymentStatus = order.paymentStatus;
-            newOrderStatus = order.status;
-          }
-
-          // If newly PAID, trigger journey enrollment
-          if (changed && gopayState === 'PAID' && order.paymentStatus !== 'PAID') {
-            try {
-              const { enrollInTrigger, cancelTriggerEnrollments } = await import('@/lib/journeys');
-              const fullOrder = await prisma.order.findUnique({ where: { id: order.id } });
-              if (fullOrder) {
-                await cancelTriggerEnrollments('CART_ABANDONED', fullOrder.customerEmail);
-                await cancelTriggerEnrollments('ORDER_CREATED', fullOrder.customerEmail);
-                await enrollInTrigger('ORDER_PAID', fullOrder.customerEmail, {
-                  orderNumber: fullOrder.orderNumber,
-                  items: (fullOrder.items as unknown[]) || [],
-                  totalPrice: Number(fullOrder.totalPrice),
-                }, fullOrder.customerName);
-              }
-            } catch (journeyError) {
-              console.error('Journey enrollment after sync failed:', journeyError);
-            }
-          }
+          continue;
         }
 
-        results.push({ orderNumber: order.orderNumber, paymentId: order.paymentId, before: order.paymentStatus, after: newPaymentStatus, gopayState, updated: changed });
+        results.push({
+          orderNumber: order.orderNumber,
+          paymentId: order.paymentId,
+          before: order.paymentStatus,
+          after: reconcile.paymentStatus,
+          gopayState: reconcile.gopayState,
+          updated: reconcile.changed,
+        });
       } catch (err) {
-        results.push({ orderNumber: order.orderNumber, paymentId: order.paymentId ?? '', before: order.paymentStatus, after: order.paymentStatus, gopayState: 'ERROR', updated: false, error: String(err) });
+        results.push({
+          orderNumber: order.orderNumber,
+          paymentId: order.paymentId ?? '',
+          before: order.paymentStatus,
+          after: order.paymentStatus,
+          gopayState: 'ERROR',
+          updated: false,
+          error: String(err),
+        });
       }
     }
 

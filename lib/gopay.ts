@@ -68,7 +68,7 @@ export async function fetchGopayPaymentStatus(
       method: 'GET',
       headers: {
         Authorization: `Bearer ${accessToken}`,
-        'Content-Type': 'application/json',
+        Accept: 'application/json',
       },
       cache: 'no-store',
       signal: AbortSignal.timeout(15_000),

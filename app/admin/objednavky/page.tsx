@@ -49,6 +49,7 @@ export default function AdminOrdersPage() {
   const toast = useToast();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
+  const [syncingPayments, setSyncingPayments] = useState(false);
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
   const [selectedPeriod, setSelectedPeriod] = useState('Měsíc');
   const [chartData, setChartData] = useState<any[]>([]);
@@ -107,6 +108,27 @@ export default function AdminOrdersPage() {
       toast.error('Došlo k chybě při změně statusu');
     } finally {
       setUpdatingOrderId(null);
+    }
+  };
+
+  const handleSyncPayments = async () => {
+    setSyncingPayments(true);
+    try {
+      const response = await fetch('/api/admin/orders/sync-payments', {
+        method: 'POST',
+      });
+      const data = await response.json().catch(() => ({}));
+      if (response.ok) {
+        await fetchOrders();
+        toast.success(`GoPay synchronizace: aktualizováno ${data.updated ?? 0} z ${data.total ?? 0} objednávek (${data.paid ?? 0} zaplaceno)`);
+      } else {
+        toast.error(data.error || 'Nepodařilo se synchronizovat platby z GoPay');
+      }
+    } catch (error) {
+      console.error('Failed to sync GoPay payments:', error);
+      toast.error('Chyba při komunikaci s GoPay');
+    } finally {
+      setSyncingPayments(false);
     }
   };
 
@@ -361,13 +383,22 @@ export default function AdminOrdersPage() {
       )}
 
       {/* Page header */}
-      <div className="border-b border-black pb-4">
-        <h1 className="admin-title">
-          Objednávky
-        </h1>
-        <p className="admin-sub">
-          {orders.length} objednávek celkem · Klikněte na řádek pro detail
-        </p>
+      <div className="border-b border-black pb-4 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+        <div>
+          <h1 className="admin-title">
+            Objednávky
+          </h1>
+          <p className="admin-sub">
+            {orders.length} objednávek celkem · Klikněte na řádek pro detail
+          </p>
+        </div>
+        <button
+          onClick={handleSyncPayments}
+          disabled={syncingPayments}
+          className="px-4 py-2 text-xs font-bold uppercase tracking-wider border border-black bg-white text-black hover:bg-black hover:text-white transition-colors disabled:opacity-50 self-start sm:self-auto"
+        >
+          {syncingPayments ? 'Synchronizuji GoPay…' : 'Synchronizovat platby z GoPay'}
+        </button>
       </div>
 
       {/* Period selector cards */}

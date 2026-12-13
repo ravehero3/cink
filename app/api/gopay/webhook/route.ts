@@ -1,12 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma, withRetry } from '@/lib/prisma';
 import { fetchGopayPaymentStatus } from '@/lib/gopay';
-import { sendGopayPaymentSuccessEffects } from '@/lib/gopay-payment-success';
 import {
-  paymentCreationClaimCoversPayment,
-  paymentCreationClaimMatchesPreviousPayment,
-  readPaymentCreationClaim,
-} from '@/lib/gopay-payment-attempt';
+  reconcileOrderWithGopayPayment,
+  validateGopayPaymentMatch,
+} from '@/lib/gopay-payment-reconcile';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,8 +31,6 @@ async function handleGopayNotification(rawPaymentId: string | null | undefined) 
   const paymentData = gopayResult.data;
   const orderNumber = paymentData.order_number;
   const gopayState = paymentData.state;
-  const gopayAmount = Number(paymentData.amount);
-  const gopayCurrency = paymentData.currency;
 
   if (!orderNumber || !gopayState) {
     return NextResponse.json({ error: 'GoPay payment missing order_number or state' }, { status: 400 });
@@ -48,110 +44,33 @@ async function handleGopayNotification(rawPaymentId: string | null | undefined) 
     return NextResponse.json({ error: 'Order not found' }, { status: 404 });
   }
 
-  const orderClaim = readPaymentCreationClaim(order.gopayData);
-  if (
-    order.paymentId &&
-    String(order.paymentId) !== String(paymentData.id) &&
-    !paymentCreationClaimCoversPayment(orderClaim, String(paymentData.id))
-  ) {
-    console.error(
-      `[GOPAY-WEBHOOK] paymentId mismatch for order ${orderNumber}: expected ${order.paymentId}, got ${paymentData.id}`
+  const precheck = validateGopayPaymentMatch(order, paymentData);
+  if (!precheck.ok) {
+    console.error(`[GOPAY-WEBHOOK] ${precheck.kind} for order ${orderNumber}:`, {
+      expectedPaymentId: order.paymentId,
+      gotPaymentId: paymentData.id,
+      expectedAmount: Math.round(Number(order.totalPrice) * 100),
+      gotAmount: paymentData.amount,
+      gotCurrency: paymentData.currency,
+    });
+    return NextResponse.json(
+      { error: precheck.kind === 'amount_mismatch' ? 'Payment amount or currency mismatch' : 'Payment ID mismatch' },
+      { status: 400 }
     );
-    return NextResponse.json({ error: 'Payment ID mismatch' }, { status: 400 });
   }
 
-  const expectedAmountHaleru = Math.round(Number(order.totalPrice) * 100);
-  if (gopayCurrency !== 'CZK' || Math.abs(gopayAmount - expectedAmountHaleru) > 100) {
-    console.error(
-      `[GOPAY-WEBHOOK] Amount/currency mismatch for order ${orderNumber}: expected ${expectedAmountHaleru} CZK, got ${gopayAmount} ${gopayCurrency}`
-    );
-    return NextResponse.json({ error: 'Payment amount or currency mismatch' }, { status: 400 });
-  }
+  const result = await reconcileOrderWithGopayPayment(order.id, paymentData, {
+    triggerSideEffects: true,
+  });
 
-  const updateResult = await withRetry(() =>
-    prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${order.id} FOR UPDATE`;
-      const currentOrder = await tx.order.findUnique({ where: { id: order.id } });
-      if (!currentOrder) {
-        return { kind: 'missing' as const };
-      }
-
-      const currentClaim = readPaymentCreationClaim(currentOrder.gopayData);
-      if (
-        currentOrder.paymentId &&
-        String(currentOrder.paymentId) !== String(paymentData.id) &&
-        !paymentCreationClaimCoversPayment(currentClaim, String(paymentData.id))
-      ) {
-        return { kind: 'payment_mismatch' as const };
-      }
-
-      const currentExpectedAmountHaleru = Math.round(Number(currentOrder.totalPrice) * 100);
-      if (
-        gopayCurrency !== 'CZK' ||
-        Math.abs(gopayAmount - currentExpectedAmountHaleru) > 100
-      ) {
-        return { kind: 'amount_mismatch' as const };
-      }
-
-      const wasAlreadyPaid = currentOrder.paymentStatus === 'PAID';
-      let newPaymentStatus = currentOrder.paymentStatus;
-      let newOrderStatus = currentOrder.status;
-
-      switch (gopayState) {
-        case 'PAID':
-          newPaymentStatus = 'PAID';
-          if (currentOrder.status === 'PENDING') {
-            newOrderStatus = 'PAID';
-          }
-          break;
-        case 'CANCELED':
-        case 'TIMEOUTED':
-          if (!wasAlreadyPaid) {
-            newPaymentStatus = 'FAILED';
-            if (currentOrder.status === 'PENDING') {
-              newOrderStatus = 'CANCELLED';
-            }
-          }
-          break;
-        case 'REFUNDED':
-          newPaymentStatus = 'REFUNDED';
-          break;
-      }
-
-      await tx.order.update({
-        where: { id: currentOrder.id },
-        data: {
-          paymentStatus: newPaymentStatus,
-          status: newOrderStatus,
-          paymentId: String(paymentData.id),
-          gopayData:
-            currentClaim &&
-            paymentCreationClaimMatchesPreviousPayment(currentClaim, String(paymentData.id))
-            ? currentOrder.gopayData as any
-            : paymentData as any,
-          updatedAt: new Date(),
-        },
-      });
-
-      return { kind: 'updated' as const, order: currentOrder, wasAlreadyPaid };
-    })
-  );
-
-  if (updateResult.kind === 'missing') {
+  if (result.kind === 'missing') {
     return NextResponse.json({ error: 'Order not found' }, { status: 404 });
   }
-  if (updateResult.kind === 'payment_mismatch') {
+  if (result.kind === 'payment_mismatch' || result.kind === 'missing_fields') {
     return NextResponse.json({ error: 'Payment ID mismatch' }, { status: 400 });
   }
-  if (updateResult.kind === 'amount_mismatch') {
+  if (result.kind === 'amount_mismatch') {
     return NextResponse.json({ error: 'Payment amount or currency mismatch' }, { status: 400 });
-  }
-
-  const currentOrder = updateResult.order;
-  const wasAlreadyPaid = updateResult.wasAlreadyPaid;
-
-  if (gopayState === 'PAID' && !wasAlreadyPaid) {
-    await sendGopayPaymentSuccessEffects(currentOrder);
   }
 
   return NextResponse.json({ success: true, verifiedState: gopayState }, { status: 200 });

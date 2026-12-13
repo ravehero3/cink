@@ -94,6 +94,7 @@ function OrderConfirmationContent() {
 
   const isPaid = order.paymentStatus === 'PAID';
   const isPending = order.paymentStatus === 'PENDING';
+  const isFailed = order.paymentStatus === 'FAILED';
 
   return (
     <>
@@ -115,7 +116,7 @@ function OrderConfirmationContent() {
             <div className="flex justify-between items-center">
               <span className="text-body">Platba:</span>
               <span className="text-body font-bold">
-                {isPaid ? '✓ Zaplaceno' : '⏳ Čeká na platbu'}
+                {isPaid ? '✓ Zaplaceno' : isFailed ? '✗ Platba nebyla dokončena' : '⏳ Čeká na platbu'}
               </span>
             </div>
           </div>
@@ -142,7 +143,7 @@ function OrderConfirmationContent() {
             );
           })()}
 
-          {isPending && (
+          {(isPending || isFailed) && (
             <div className="bg-yellow-50 border border-black p-4 mb-6 text-center">
               <p className="text-body font-bold mb-2">Platba nebyla dokončena</p>
               <p className="text-body text-sm mb-4">Chcete-li dokončit nákup, podívejte se na svůj účet a dokončete platbu.</p>

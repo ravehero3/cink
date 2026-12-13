@@ -205,13 +205,16 @@ export default function OrderDetailPage({ params }: { params: { id: string } }) 
     if (!order || !order.paymentId) return;
     setCheckingPayment(true);
     try {
-      const response = await fetch(`/api/admin/payments/${order.paymentId}/status`);
+      const response = await fetch(`/api/admin/orders/${order.id}/check-payment`, {
+        method: 'POST',
+      });
       if (response.ok) {
         const data = await response.json();
-        fetchOrder();
-        toast.info(`Stav platby z GoPay: ${data.status}`);
+        await fetchOrder();
+        toast.info(data.message || `Stav platby z GoPay: ${data.gopayState || data.paymentStatus}`);
       } else {
-        toast.error('Nepodařilo se ověřit stav platby');
+        const errData = await response.json().catch(() => ({}));
+        toast.error(errData.error || 'Nepodařilo se ověřit stav platby');
       }
     } catch (error) {
       console.error('Failed to check payment status:', error);
@@ -219,6 +222,13 @@ export default function OrderDetailPage({ params }: { params: { id: string } }) 
     } finally {
       setCheckingPayment(false);
     }
+  };
+
+  const PAYMENT_STATUS_LABELS: Record<string, string> = {
+    PAID: 'ZAPLACENO',
+    PENDING: 'ČEKÁ NA PLATBU',
+    FAILED: 'SELHALA / ZRUŠENA',
+    REFUNDED: 'VRÁCENO',
   };
 
   const STATUS_LABELS: Record<string, string> = {
@@ -398,7 +408,7 @@ export default function OrderDetailPage({ params }: { params: { id: string } }) 
             </div>
             <div className="flex items-baseline gap-3 mb-4 text-xs uppercase tracking-wider">
               <span className="text-[#666666] w-24 shrink-0">Status platby</span>
-              <span className="font-bold text-black">{order.paymentStatus}</span>
+              <span className="font-bold text-black">{PAYMENT_STATUS_LABELS[order.paymentStatus] ?? order.paymentStatus}</span>
             </div>
             {order.paymentId && (
               <div className="flex items-baseline gap-3 mb-4 text-xs uppercase tracking-wider">
