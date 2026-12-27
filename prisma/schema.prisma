@@ -95,6 +95,7 @@ model Order {
   paymentId         String?
   paymentStatus     PaymentStatus @default(PENDING)
   gopayData         Json?
+  shippingCountry   String        @default("CZ")
   shippingMethod    String        @default("zasilkovna")
   zasilkovnaId      String?
   zasilkovnaName    String?

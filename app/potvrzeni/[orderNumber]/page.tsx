@@ -19,6 +19,7 @@ interface Order {
   totalPrice: number;
   paymentStatus: string;
   status: string;
+  shippingCountry?: string | null;
   zasilkovnaName: string;
   createdAt: string;
 }
@@ -168,7 +169,9 @@ function OrderConfirmationContent() {
 
           {order.zasilkovnaName && (
             <div className="border-t border-black pt-6 mb-8">
-              <p className="text-body font-bold mb-2">Výdejní místo:</p>
+              <p className="text-body font-bold mb-2">
+                Výdejní místo{order.shippingCountry === 'SK' ? ' (Slovensko)' : ''}:
+              </p>
               <p className="text-body">{order.zasilkovnaName}</p>
             </div>
           )}

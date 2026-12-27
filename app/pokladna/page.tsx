@@ -5,7 +5,11 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useSession, signIn } from 'next-auth/react';
 import { useCartStore, useCartHydration } from '@/lib/cart-store';
-import { calculateShippingCost, getAmountToFreeShipping } from '@/lib/shipping';
+import {
+  calculateShippingCost,
+  getAmountToFreeShipping,
+  type ShippingCountry,
+} from '@/lib/shipping';
 import AnimatedButton from '@/components/AnimatedButton';
 import {
   analyzeCartComposition,
@@ -44,6 +48,7 @@ export default function CheckoutPage() {
     name: '',
     phone: '',
     prefix: '+420',
+    shippingCountry: 'CZ' as ShippingCountry,
     shippingMethod: 'ppl_parcelshop',
     zasilkovnaId: '',
     zasilkovnaName: '',
@@ -188,7 +193,7 @@ export default function CheckoutPage() {
 
   const rawSubtotal = getTotal();
   const subtotal = typeof rawSubtotal === 'number' && !isNaN(rawSubtotal) ? rawSubtotal : 0;
-  const shippingCost = calculateShippingCost(subtotal, formData.shippingMethod);
+  const shippingCost = calculateShippingCost(subtotal, formData.shippingMethod, formData.shippingCountry);
   const amountToFreeShipping = getAmountToFreeShipping(subtotal);
   const safeDiscount = typeof discount === 'number' && !isNaN(discount) ? discount : 0;
   const total = Math.max(0, subtotal + shippingCost - safeDiscount);
@@ -372,6 +377,7 @@ export default function CheckoutPage() {
           customerEmail: formData.email,
           customerName: formData.name,
           customerPhone: formData.prefix + ' ' + formData.phone,
+          shippingCountry: formData.shippingCountry,
           shippingMethod: formData.shippingMethod,
           zasilkovnaId: formData.zasilkovnaId,
           zasilkovnaName: formData.zasilkovnaName,
@@ -424,7 +430,7 @@ export default function CheckoutPage() {
               }));
             }
           }, {
-            country: 'cz',
+            country: formData.shippingCountry === 'SK' ? 'sk' : 'cz',
             language: 'cs',
           });
         } catch (err) {
@@ -773,10 +779,75 @@ export default function CheckoutPage() {
                   Doručení zboží může trvat několik pracovních dnů v závislosti na zvolené službě.
                 </p>
 
+                {/* Country Selector (CZ / SK) */}
+                <div style={{ marginBottom: '16px' }}>
+                  <div style={{
+                    fontSize: '11px',
+                    fontWeight: 600,
+                    color: '#8a8a8a',
+                    marginBottom: '6px'
+                  }}>
+                    Země doručení *
+                  </div>
+                  <div style={{
+                    display: 'grid',
+                    gridTemplateColumns: '1fr 1fr',
+                    border: '1px solid #000',
+                    borderRadius: '4px',
+                    overflow: 'hidden'
+                  }}>
+                    {([
+                      { code: 'CZ' as ShippingCountry, label: 'Česká republika' },
+                      { code: 'SK' as ShippingCountry, label: 'Slovensko' },
+                    ]).map((opt, idx) => {
+                      const active = formData.shippingCountry === opt.code;
+                      return (
+                        <button
+                          key={opt.code}
+                          type="button"
+                          onClick={() => {
+                            if (formData.shippingCountry === opt.code) return;
+                            setFormData(prev => ({
+                              ...prev,
+                              shippingCountry: opt.code,
+                              shippingMethod: opt.code === 'SK' ? 'zasilkovna' : prev.shippingMethod,
+                              zasilkovnaId: '',
+                              zasilkovnaName: '',
+                              pplId: '',
+                              pplName: '',
+                              prefix:
+                                opt.code === 'SK' && prev.prefix === '+420'
+                                  ? '+421'
+                                  : opt.code === 'CZ' && prev.prefix === '+421'
+                                    ? '+420'
+                                    : prev.prefix,
+                            }));
+                          }}
+                          style={{
+                            height: '38px',
+                            border: 'none',
+                            borderLeft: idx > 0 ? '1px solid #000' : 'none',
+                            background: active ? '#000' : '#fff',
+                            color: active ? '#fff' : '#000',
+                            fontFamily: 'inherit',
+                            fontSize: '12px',
+                            fontWeight: active ? 600 : 400,
+                            textTransform: 'uppercase',
+                            letterSpacing: '.04em',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 {/* Shipping Options */}
                 <div style={{ border: '1px solid #000', borderRadius: '4px', overflow: 'hidden', marginBottom: '24px' }}>
                   {/* Zasilkovna */}
-                  <label style={{ display: 'block', borderTop: '1px solid #000', cursor: 'pointer' }}>
+                  <label style={{ display: 'block', cursor: 'pointer' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '14px 12px' }}>
                       <div style={{
                         flex: '0 0 14px',
@@ -797,11 +868,19 @@ export default function CheckoutPage() {
                         )}
                       </div>
                       <div style={{ flex: 1 }}>
-                        <div style={{ fontWeight: 500, display: 'block' }}>Zásilkovna</div>
-                        <div style={{ display: 'block', color: '#8a8a8a', fontSize: '11px' }}>Doručení na výdejní místo</div>
+                        <div style={{ fontWeight: 500, display: 'block' }}>
+                          {formData.shippingCountry === 'SK' ? 'Zásilkovna / Z-Box (SK)' : 'Zásilkovna'}
+                        </div>
+                        <div style={{ display: 'block', color: '#8a8a8a', fontSize: '11px' }}>
+                          {formData.shippingCountry === 'SK'
+                            ? 'Doručení na výdejní místo nebo do Z-Boxu na Slovensku'
+                            : 'Doručení na výdejní místo'}
+                        </div>
                       </div>
                       <div style={{ whiteSpace: 'nowrap' }}>
-                        {calculateShippingCost(subtotal, 'zasilkovna') === 0 ? 'Zdarma' : calculateShippingCost(subtotal, 'zasilkovna') + ' Kč'}
+                        {calculateShippingCost(subtotal, 'zasilkovna', formData.shippingCountry) === 0
+                          ? 'Zdarma'
+                          : calculateShippingCost(subtotal, 'zasilkovna', formData.shippingCountry) + ' Kč'}
                       </div>
                     </div>
                     <input
@@ -836,13 +915,18 @@ export default function CheckoutPage() {
                             wordWrap: 'break-word'
                           }}
                         >
-                          {formData.zasilkovnaName ? `Změnit: ${formData.zasilkovnaName}` : 'Vybrat výdejní místo'}
+                          {formData.zasilkovnaName
+                            ? `Změnit: ${formData.zasilkovnaName}`
+                            : formData.shippingCountry === 'SK'
+                              ? 'Vybrat výdejní místo / Z-Box (SK)'
+                              : 'Vybrat výdejní místo'}
                         </button>
                       </div>
                     )}
                   </label>
 
-                  {/* PPL ParcelShop */}
+                  {/* PPL ParcelShop (CZ only) */}
+                  {formData.shippingCountry === 'CZ' && (
                   <label style={{ display: 'block', borderTop: '1px solid #000', cursor: 'pointer' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '14px 12px' }}>
                       <div style={{
@@ -868,7 +952,7 @@ export default function CheckoutPage() {
                         <div style={{ display: 'block', color: '#8a8a8a', fontSize: '11px' }}>Vyzvednutí na výdejním místě PPL</div>
                       </div>
                       <div style={{ whiteSpace: 'nowrap' }}>
-                        {calculateShippingCost(subtotal, 'ppl_parcelshop') === 0 ? 'Zdarma' : calculateShippingCost(subtotal, 'ppl_parcelshop') + ' Kč'}
+                        {calculateShippingCost(subtotal, 'ppl_parcelshop', 'CZ') === 0 ? 'Zdarma' : calculateShippingCost(subtotal, 'ppl_parcelshop', 'CZ') + ' Kč'}
                       </div>
                     </div>
                     <input
@@ -904,6 +988,7 @@ export default function CheckoutPage() {
                       </div>
                     )}
                   </label>
+                  )}
                 </div>
 
                 <h2 style={{
@@ -1124,7 +1209,14 @@ export default function CheckoutPage() {
                   }}>
                     <span>Doprava</span>
                     <span style={{ textAlign: 'right' }}>
-                      {formData.shippingMethod === 'zasilkovna' ? 'Zásilkovna' : formData.shippingMethod === 'ppl_parcelshop' ? 'PPL ParcelShop' : 'Doprava'} – {shippingCost === 0 ? 'Zdarma' : shippingCost + ' Kč'}
+                      {formData.shippingMethod === 'zasilkovna'
+                        ? formData.shippingCountry === 'SK'
+                          ? 'Zásilkovna / Z-Box (Slovensko)'
+                          : 'Zásilkovna (Česká republika)'
+                        : formData.shippingMethod === 'ppl_parcelshop'
+                          ? 'PPL ParcelShop (Česká republika)'
+                          : 'Doprava'}{' '}
+                      – {shippingCost === 0 ? 'Zdarma' : shippingCost + ' Kč'}
                       <button
                         type="button"
                         onClick={() => goToStep(2)}

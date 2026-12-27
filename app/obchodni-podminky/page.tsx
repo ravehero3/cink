@@ -93,10 +93,10 @@ export default function TermsAndConditionsPage() {
               Cenu zboží a případné náklady spojené s dodáním zboží dle kupní smlouvy může kupující uhradit bezhotovostně prostřednictvím online platební brány <strong>GoPay</strong> (platební kartou, rychlým bankovním převodem a dalšími metodami poskytovanými bránou).
             </p>
             <p className="mb-2">
-              Zboží je dodáváno prostřednictvím přepravních služeb <strong>Zásilkovna</strong> a <strong>PPL ParcelShop</strong> na zvolené výdejní místo v České republice.
+              Zboží je dodáváno prostřednictvím přepravních služeb <strong>Zásilkovna</strong> a <strong>PPL ParcelShop</strong> na zvolené výdejní místo v České republice a prostřednictvím <strong>Zásilkovny (výdejní místo / Z-Box)</strong> na Slovensko.
             </p>
             <p>
-              Při objednávce zboží v celkové hodnotě <strong>nad 2 000 Kč je doprava zdarma</strong>. U objednávek pod tuto částku je výše dopravného účtována dle zvoleného dopravce v košíku před odesláním objednávky.
+              Při objednávce zboží v celkové hodnotě <strong>nad 2 000 Kč je doprava zdarma</strong> (platí pro ČR i Slovensko). U objednávek pod tuto částku je výše dopravného účtována dle zvoleného dopravce a země doručení v košíku před odesláním objednávky.
             </p>
           </section>
 

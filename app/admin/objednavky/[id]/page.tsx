@@ -29,6 +29,7 @@ interface Order {
   status: string;
   paymentStatus: string;
   paymentId: string | null;
+  shippingCountry?: string | null;
   shippingMethod: string;
   zasilkovnaId: string | null;
   zasilkovnaName: string | null;
@@ -318,6 +319,10 @@ export default function OrderDetailPage({ params }: { params: { id: string } }) 
               Doprava
             </p>
             <div className="space-y-2 text-xs uppercase tracking-wider">
+              <div className="flex items-baseline gap-3">
+                <span className="text-[#666666] w-16 shrink-0">Země</span>
+                <span className="font-bold text-black">{order.shippingCountry === 'SK' ? 'Slovensko (SK)' : 'Česká republika (CZ)'}</span>
+              </div>
               <div className="flex items-baseline gap-3">
                 <span className="text-[#666666] w-16 shrink-0">Metoda</span>
                 <span className="font-bold text-black">{order.shippingMethod}</span>

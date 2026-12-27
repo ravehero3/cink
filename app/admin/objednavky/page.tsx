@@ -17,6 +17,7 @@ interface Order {
   status: string;
   paymentStatus: string;
   createdAt: string;
+  shippingCountry?: string | null;
   shippingMethod: string;
   zasilkovnaName: string | null;
   pplName: string | null;
@@ -374,8 +375,11 @@ export default function AdminOrdersPage() {
             <div>
               <p className="text-[10px] font-bold text-[#666666] tracking-widest mb-0.5">Doprava</p>
               <p className="font-medium text-black truncate">
-                {hoveredOrder.shippingMethod === 'zasilkovna' ? 'Zásilkovna' :
-                 hoveredOrder.shippingMethod.startsWith('ppl') ? 'PPL' : hoveredOrder.shippingMethod}
+                {hoveredOrder.shippingMethod === 'zasilkovna'
+                  ? `Zásilkovna${hoveredOrder.shippingCountry === 'SK' ? ' (SK)' : ''}`
+                  : hoveredOrder.shippingMethod.startsWith('ppl')
+                    ? 'PPL'
+                    : hoveredOrder.shippingMethod}
               </p>
             </div>
           </div>
@@ -534,6 +538,7 @@ export default function AdminOrdersPage() {
                   <td className="px-4 py-3 text-[#666666] whitespace-nowrap">{order.customerEmail}</td>
                   <td className="px-4 py-3 text-[#666666] whitespace-nowrap">{order.customerPhone}</td>
                   <td className="px-4 py-3 text-[#666666] max-w-[160px] truncate uppercase">
+                    {order.shippingCountry === 'SK' ? '[SK] ' : ''}
                     {order.shippingMethod === 'zasilkovna' ? (order.zasilkovnaName || '—') :
                      order.shippingMethod === 'ppl_address' ? `${order.shippingStreet}, ${order.shippingCity}` :
                      order.shippingMethod === 'ppl_parcelshop' ? (order.pplName || '—') : '—'}

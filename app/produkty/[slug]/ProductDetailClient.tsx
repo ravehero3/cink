@@ -10,9 +10,9 @@ import { ChevronDown, ChevronLeft, ChevronRight, Edit2, Save, X } from 'lucide-r
 import { getDeliveryDateRange } from '@/lib/delivery-date';
 import {
   FREE_SHIPPING_THRESHOLD,
-  PPL_ADDRESS_COST,
   PPL_PARCELSHOP_COST,
   ZASILKOVNA_COST,
+  ZASILKOVNA_SK_COST,
 } from '@/lib/shipping';
 import SizeChart from '@/components/SizeChart';
 import type { SizeChartType } from '@/components/SizeChart';
@@ -1075,7 +1075,7 @@ export default function ProductDetailClient({
                               {mtoConfig.MADE_TO_ORDER_MAX_DAYS} dní, poté odesíláme.
                             </p>
                             <p className="mb-2">
-                              Doprava: Zásilkovna ({ZASILKOVNA_COST} Kč), PPL ParcelShop ({PPL_PARCELSHOP_COST} Kč), PPL na adresu ({PPL_ADDRESS_COST} Kč). Při objednávce nad {FREE_SHIPPING_THRESHOLD.toLocaleString('cs-CZ')} Kč je doprava zdarma.
+                              Doprava: Zásilkovna CZ ({ZASILKOVNA_COST} Kč), PPL ParcelShop CZ ({PPL_PARCELSHOP_COST} Kč), Zásilkovna / Z-Box SK ({ZASILKOVNA_SK_COST} Kč). Při objednávce nad {FREE_SHIPPING_THRESHOLD.toLocaleString('cs-CZ')} Kč je doprava zdarma (CZ i SK).
                             </p>
                             <p className="mb-2">
                               Zboží lze vrátit do 14 dnů od převzetí (náklady na vrácení nese kupující).
@@ -1094,7 +1094,9 @@ export default function ProductDetailClient({
                           </>
                         ) : (
                           <>
-                            <p className="mb-2">Nabízíme doručení zdarma při objednávce nad 2000 Kč.</p>
+                            <p className="mb-2">
+                              Doručení po ČR (Zásilkovna / PPL ParcelShop {ZASILKOVNA_COST} Kč) i na Slovensko (Zásilkovna / Z-Box {ZASILKOVNA_SK_COST} Kč). Při objednávce nad {FREE_SHIPPING_THRESHOLD.toLocaleString('cs-CZ')} Kč je doprava zdarma.
+                            </p>
                             <p className="mb-2">
                               Vrácení zboží je možné do 14 dnů od data doručení (náklady na vrácení nese kupující).
                             </p>

@@ -32,7 +32,7 @@ export default function DeliveryPage() {
             marginBottom: '24px'
           }}
         >
-          Nabízíme rychlé a spolehlivé doručení po celé České republice.
+          Nabízíme rychlé a spolehlivé doručení po celé České republice i na Slovensko.
         </p>
 
         <div className="w-full flex flex-col items-center px-4 md:px-0">
@@ -58,7 +58,7 @@ export default function DeliveryPage() {
                   lineHeight: '1.6'
                 }}
               >
-                Při objednávce nad 2000 Kč je doprava zdarma. U objednávek pod tuto částku účtujeme poštovné dle zvoleného způsobu doručení.
+                Při objednávce nad 2000 Kč je doprava zdarma (platí pro ČR i Slovensko). U objednávek pod tuto částku účtujeme 89 Kč po ČR (Zásilkovna / PPL ParcelShop) a 99 Kč na Slovensko (Zásilkovna / Z-Box).
               </p>
             </div>
 
@@ -108,7 +108,7 @@ export default function DeliveryPage() {
                   lineHeight: '1.6'
                 }}
               >
-                Vaši objednávku si můžete vyzvednout na kterémkoliv výdejním místě Zásilkovny. Vyberte si z více než 7000 výdejních míst po celé České republice. Zásilka bude připravena k vyzvednutí do 2-3 pracovních dnů.
+                Vaši objednávku si můžete vyzvednout na kterémkoliv výdejním místě nebo v Z-Boxu Zásilkovny v České republice i na Slovensku. Zásilka je obvykle připravena k vyzvednutí do 2–4 pracovních dnů od odeslání.
               </p>
             </div>
 

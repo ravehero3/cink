@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { CreditCard, Building2, Smartphone, Loader2, LucideIcon } from 'lucide-react';
 import { getPaymentMethods, PaymentMethod } from '@/lib/payment-methods';
 import AnimatedButton from '@/components/AnimatedButton';
+import { calculateShippingCost } from '@/lib/shipping';
 import {
   analyzeCartComposition,
   getMadeToOrderDeliveryEstimate,
@@ -34,6 +35,7 @@ interface Order {
   totalPrice: number;
   paymentStatus: string;
   status: string;
+  shippingCountry?: string | null;
   shippingMethod: string;
   zasilkovnaId: string | null;
   zasilkovnaName: string | null;
@@ -135,14 +137,7 @@ function PlatbaPageContent() {
 
   const getShippingCost = () => {
     if (!order) return 0;
-    const subtotal = getSubtotal();
-    if (subtotal >= 2000) return 0;
-    
-    // We can infer shipping cost from totalPrice - subtotal + discount
-    // But since we want to be explicit:
-    if (order.shippingMethod === 'ppl_address') return 99;
-    if (order.shippingMethod === 'ppl_parcelshop') return 89;
-    return 89; // Zasilkovna default
+    return calculateShippingCost(getSubtotal(), order.shippingMethod, order.shippingCountry);
   };
 
   const getDiscount = () => {
@@ -551,6 +546,7 @@ function PlatbaPageContent() {
                     fontWeight: 400
                   }}>
                     {order.zasilkovnaName}
+                    {order.shippingCountry === 'SK' && ' (Slovensko)'}
                   </p>
                 </>
               )}

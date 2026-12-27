@@ -4,7 +4,11 @@ import { authOptions } from '@/lib/auth';
 import { prisma, withRetry } from '@/lib/prisma';
 import { sendOrderConfirmationEmail, sendAdminOrderNotificationEmail } from '@/lib/email';
 import { validatePromoCode } from '@/lib/promo';
-import { calculateShippingCost } from '@/lib/shipping';
+import {
+  calculateShippingCost,
+  isShippingMethodAllowedForCountry,
+  parseShippingCountry,
+} from '@/lib/shipping';
 import { checkRateLimit, getClientIp, rateLimitResponse } from '@/lib/rate-limit';
 
 function generateErrorId(): string {
@@ -99,6 +103,7 @@ export async function POST(request: NextRequest) {
       customerEmail,
       customerName,
       customerPhone,
+      shippingCountry: rawShippingCountry,
       shippingMethod,
       zasilkovnaId,
       zasilkovnaName,
@@ -111,6 +116,21 @@ export async function POST(request: NextRequest) {
       totalPrice,
       newsletterSubscribed,
     } = body;
+
+    const shippingCountry = parseShippingCountry(rawShippingCountry);
+    if (!shippingCountry) {
+      return NextResponse.json(
+        { error: 'Vybraná země doručení není podporována', errorId },
+        { status: 400 }
+      );
+    }
+
+    if (!isShippingMethodAllowedForCountry(shippingMethod, shippingCountry)) {
+      return NextResponse.json(
+        { error: 'Pro doručení na Slovensko je dostupná pouze Zásilkovna (výdejní místo / Z-BOX)', errorId },
+        { status: 400 }
+      );
+    }
 
     // Step 3: Validate required fields
     if (!items || !Array.isArray(items) || items.length === 0) {
@@ -270,7 +290,7 @@ export async function POST(request: NextRequest) {
 
     // Step 5: Compute authoritative subtotal, shipping, and promo discount strictly from DB prices
     const subtotal = verifiedItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
-    const expectedShipping = calculateShippingCost(subtotal, shippingMethod);
+    const expectedShipping = calculateShippingCost(subtotal, shippingMethod, shippingCountry);
     let discountAmount = 0;
     let appliedPromoCodeValue: string | null = null;
 
@@ -343,6 +363,7 @@ export async function POST(request: NextRequest) {
           customerPhone,
           items: verifiedItems,
           totalPrice: validatedTotalPrice,
+          shippingCountry,
           shippingMethod,
           zasilkovnaId: zasilkovnaId || null,
           zasilkovnaName: zasilkovnaName || null,
